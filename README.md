@@ -5,7 +5,7 @@ Beachvolleyball für zwei Spieler: lokal an einer Tastatur, per Touch am Handy o
 ## Auf dem Handy installieren (Android, Chrome)
 1. Lege alle Dateien aus diesem Ordner in ein GitHub-Repository (zum Beispiel `sofa-volleyball`).
 2. Auf GitHub: Settings, Pages, Branch `main`, Ordner `/ (root)`, Save.
-3. Nach ein paar Minuten ist die Seite unter `https://DEINNAME.github.io/sofa-volleyball/` erreichbar.
+3. Nach ein paar Minuten ist die Seite unter `https://timoh094-dot.github.io/sofa-volleyball/` erreichbar.
 4. Öffne den Link in Chrome auf dem Handy, Menü (drei Punkte), „App installieren“. Danach gibt es ein Icon auf dem Startbildschirm, die App öffnet im Querformat ohne Browserleiste und läuft nach dem ersten Laden auch offline (lokal).
 
 ## Als echte APK (optional)

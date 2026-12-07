@@ -1,7 +1,7 @@
 {
   "name": "Sofa-Volleyball",
   "short_name": "Volleyball",
-  "description": "Beachvolleyball für zwei Spieler, lokal oder online.",
+  "description": "Beachvolleyball: 1 gegen 1, 2 gegen 2, Bots, online.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
