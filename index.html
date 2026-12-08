@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0b1220"><meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<title>Sofa-Volleyball</title>
+<title>Volleyball</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 </head><body>
 <style>
@@ -134,6 +134,7 @@ function beep(f,d,type,v,f2){
 }
 function playKind(k){
   if(k==='bump')beep(260,.09,'triangle',.2,170);
+  else if(k==='set')beep(430,.07,'sine',.16,560);
   else if(k==='over')beep(340,.11,'triangle',.2,230);
   else if(k==='smash')beep(180,.16,'sawtooth',.2,70);
   else if(k==='serve')beep(300,.12,'triangle',.2,520);
@@ -242,24 +243,36 @@ function Volley(cfg,opts){
   function doHit(p){
     var b=s.b,dir=p.team===0?1:-1,air=p.y<FL-14,hs=p.human>=0?held[p.human]:null;
     var toward=hs?(dir>0?!!hs.b:!!hs.a):!!p.intent;
-    var kind=air?'smash':(toward?'over':'up'),v=null;
-    p.sw=.25;
+    var low=b.y>p.y-62;
+    var kind=air?'smash':(toward?'over':'up'),v=null,pritsch=!air&&!low;
+    p.pose=air?'smash':(low?'bagger':'pritsch');
+    s.lbl={t:air?'SCHMETTERN':(low?'BAGGERN':'PRITSCHEN'),x:p.x,y:p.y-150,l:.8,c:p.team===0?'#9cc4ff':'#ffb0ba'};
+    p.sw=.3;
     if(kind==='smash'){
       var tx=pickTarget(p.team,90,420),ts=[.36,.44,.54,.66,.82,1.0];
       for(var i=0;i<ts.length;i++){v=aimFlat(b.x,b.y,tx,FL-8,ts[i]);if(clears(b.x,b.y,v))break;v=null;}
       if(!v){v=overShot(p,true);kind='over';}
     }else if(kind==='over'){
-      v=overShot(p,true);
+      if(pritsch){
+        var tx3=pickTarget(p.team,60,230),ay3=Math.min(b.y-110,190);
+        for(var j=0;j<6;j++){v=aimApex(b.x,b.y,tx3,FL-10,ay3);if(clears(b.x,b.y,v))break;ay3-=25;}
+      }else v=overShot(p,true);
     }else{
-      var m=mateOf(p),tx2=m?clamp(m.x,60,NX-50):b.x+dir*50;
-      if(p.team===1&&m)tx2=clamp(m.x,NX+50,W-60);
-      if(!m)tx2=clamp(b.x+dir*50,p.team===0?60:NX+50,p.team===0?NX-50:W-60);
-      v=aimApex(b.x,b.y,tx2,FL-105,Math.min(b.y-200,200));
-      v.vx=clamp(v.vx,-420,420);
+      var m=mateOf(p),tx2;
+      if(m)tx2=clamp(m.x,p.team===0?60:NX+50,p.team===0?NX-50:W-60);
+      else tx2=clamp(b.x+dir*50,p.team===0?60:NX+50,p.team===0?NX-50:W-60);
+      if(pritsch){
+        v=aimApex(b.x,b.y,tx2,FL-115,Math.min(b.y-140,230));
+        v.vx=clamp(v.vx,-520,520);
+      }else{
+        tx2+=(Math.random()-.5)*(m?90:60)*(p.human>=0?1:.7);
+        v=aimApex(b.x,b.y,tx2,FL-105,Math.min(b.y-230,150));
+        v.vx=clamp(v.vx,-400,400);
+      }
     }
     touch(p,kind);
     if(s.phase!=='play')return;
-    launch(v,kind==='up'?'bump':kind,p);
+    launch(v,kind==='up'?(pritsch?'set':'bump'):(kind==='over'&&pritsch?'set':kind),p);
   }
 
   function point(w,msg,snd){
@@ -426,6 +439,7 @@ function Volley(cfg,opts){
     },
     update:function(dt){
       s.time+=dt;
+      if(s.lbl){s.lbl.l-=dt;s.lbl.y-=dt*30;if(s.lbl.l<=0)s.lbl=null;}
       s.msgT=Math.max(0,s.msgT-dt);s.shake=Math.max(0,s.shake-dt*28);
       for(var i=s.parts.length-1;i>=0;i--){var q=s.parts[i];q.l-=dt;if(q.l<=0){s.parts.splice(i,1);continue;}q.vy+=700*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;}
       var b=s.b;
@@ -461,14 +475,14 @@ function Volley(cfg,opts){
     pack:function(){
       var b=s.b;
       return {ph:s.phase,sc:s.score.slice(),se:s.sets.slice(),hi:s.hist,sv:s.srvTeam,si:s.srvIdx.slice(),cn:s.cnt,lt:s.lastTeam,m:s.msg,mt:r2(s.msgT),
-        p:s.pl.map(function(p){return [r1(p.x),r1(p.y),r2(p.sw)];}),b:[r1(b.x),r1(b.y),r1(b.vx),r1(b.vy),b.held?1:0],
+        p:s.pl.map(function(p){return [r1(p.x),r1(p.y),r2(p.sw),['','bagger','pritsch','smash'].indexOf(p.pose||'')];}),b:[r1(b.x),r1(b.y),r1(b.vx),r1(b.vy),b.held?1:0],
         sn:[s.snd.n,s.snd.k],dn:s.done?1:0,rs:s.result};
     },
     apply:function(st){
       s.phase=st.ph;s.score=st.sc;s.sets=st.se;s.hist=st.hi;s.srvTeam=st.sv;s.srvIdx=st.si;s.cnt=st.cn;s.lastTeam=st.lt;
       if(st.m!==s.msg||st.mt>s.msgT)s.msgT=st.mt;
       s.msg=st.m;
-      st.p.forEach(function(a,i){var p=s.pl[i];if(!p)return;p.tx=a[0];p.ty=a[1];if(a[2]>p.sw)p.sw=a[2];if(!p.init){p.x=a[0];p.y=a[1];p.init=1;}});
+      st.p.forEach(function(a,i){var p=s.pl[i];if(!p)return;p.tx=a[0];p.ty=a[1];if(a[2]>p.sw)p.sw=a[2];p.pose=['','bagger','pritsch','smash'][a[3]||0];if(!p.init){p.x=a[0];p.y=a[1];p.init=1;}});
       var b=s.b;s.bt=[st.b[0],st.b[1]];b.vx=st.b[2];b.vy=st.b[3];b.held=!!st.b[4];
       if(Math.abs(b.x-st.b[0])>200)b.x=st.b[0];if(Math.abs(b.y-st.b[1])>200)b.y=st.b[1];
       if(st.sn[0]!==s.snd.n){s.snd={n:st.sn[0],k:st.sn[1]};playKind(st.sn[1]);spawn(b.x,b.y,8,'#fff');}
@@ -534,13 +548,15 @@ function drawPlayer(p,s,isHuman){
   ctx.fillStyle='#f4f4f4';ell(fl[0]+dir*3,fl[1]-1,7,4);ctx.fill();ell(fr[0]+dir*3,fr[1]-1,7,4);ctx.fill();
   ctx.fillStyle=dk;rrect(-13,-46,26,13,4);ctx.fill();
   /* hinterer Arm */
-  var swing=p.sw>0,ah=swing?(air?[dir*9,-104]:[dir*24,-54]):[-dir*8+sw*5,-42];
+  var swing=p.sw>0,ps=p.pose||(air?'smash':'bagger'),ah,ah2;
+  if(swing&&ps==='bagger'){ah=[dir*25,-50];ah2=[dir*27,-48];}
+  else if(swing&&ps==='pritsch'){ah=[dir*7,-108];ah2=[dir*13,-110];}
+  else if(swing){ah=[dir*9,-104];ah2=[dir*16,-112];}
+  else{ah=[-dir*8+sw*5,-42];ah2=[dir*8-sw*5,-44];}
   ctx.strokeStyle=skin;ctx.lineWidth=7;
   ctx.beginPath();ctx.moveTo(0,-68);ctx.lineTo(ah[0]-dir*2,ah[1]+2);ctx.stroke();
   ctx.fillStyle=col;rrect(-12,-74,24,32,7);ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(-12,-60,24,4);
-  /* vorderer Arm */
-  var ah2=swing?(air?[dir*16,-112]:[dir*26,-50]):[dir*8-sw*5,-44];
   ctx.strokeStyle=skin;ctx.lineWidth=7;
   ctx.beginPath();ctx.moveTo(0,-68);ctx.lineTo(ah2[0],ah2[1]);ctx.stroke();
   /* Kopf */
@@ -580,6 +596,7 @@ function draw(g,view){
   drawBall(b);
   s.parts.forEach(function(q){ctx.globalAlpha=Math.max(0,q.l*2);ctx.fillStyle=q.c;ctx.fillRect(q.x,q.y,3,3);});
   ctx.globalAlpha=1;
+  if(s.lbl){ctx.globalAlpha=Math.min(1,s.lbl.l*2.5);txt(s.lbl.t,s.lbl.x,s.lbl.y,22,s.lbl.c,'center',800);ctx.globalAlpha=1;}
   /* Berührungen */
   if(s.phase==='play'&&s.lastTeam>=0){
     for(var i=0;i<3;i++){ctx.fillStyle=i<s.cnt?(s.lastTeam===0?BLUE:RED):'rgba(255,255,255,.25)';ctx.beginPath();ctx.arc(NX-14+i*14,NT-34,4.5,0,7);ctx.fill();}
@@ -705,12 +722,12 @@ function menu(){
   game=null;leaveNet();paused=false;resultShown=false;clearHeld();
   var cards=Object.keys(MODES).map(function(k){var m=MODES[k];return '<button type="button" class="mode" data-m="'+k+'"><i>'+m.k+'</i><b>'+esc(m.t)+'</b><span>'+esc(m.sub)+'</span></button>';}).join('');
   var segs=Object.keys(LENS).map(function(k){return '<button type="button" data-l="'+k+'"'+(k===lenKey?' class="on"':'')+'>'+esc(LENS[k].l)+'</button>';}).join('');
-  show('<p class="eyebrow">Beachvolleyball</p><h2>Sofa-Volleyball</h2>'+
+  show('<p class="eyebrow">Beachvolleyball</p><h2>Volleyball</h2>'+
     '<div class="modes">'+cards+'<button type="button" class="mode online" data-m="online"><i>7</i><b>Online</b><span>1 gegen 1 mit einem Freund</span></button></div>'+
     '<div class="row2"><div class="seg" id="seg">'+segs+'</div><button type="button" class="chip" id="tglTouch">Touch-Tasten: '+(touchOn?'an':'aus')+'</button></div>'+
     '<div class="help"><b>Laufen / Springen</b><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>W</kbd> &nbsp;·&nbsp; Spieler 2: <kbd>J</kbd> <kbd>L</kbd> / <kbd>I</kbd></span>'+
     '<b>SCHLAG</b><span><kbd>E</kbd> &nbsp;·&nbsp; Spieler 2: <kbd>O</kbd></span>'+
-    '<b>So spielst du</b><span>Am Boden: hochspielen. Dabei zum Netz laufen: rüberspielen. In der Luft: Schmetterball. Pro Seite max. 3 Berührungen.</span></div>',
+    '<b>So spielst du</b><span>Ball tief: <b style="display:inline">Baggern</b>. Ball hoch: <b style="display:inline">Pritschen</b> (genau zum Mitspieler). Dabei zum Netz laufen: rüberspielen. In der Luft: Schmettern. Pro Seite max. 3 Berührungen.</span></div>',
     [],'menuCard');
   $('ov').querySelectorAll('.mode').forEach(function(b){b.addEventListener('click',function(){
     var m=b.getAttribute('data-m');if(m==='online')onlineMenu();else start(m);

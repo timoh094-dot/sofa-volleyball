@@ -1,4 +1,4 @@
-# Sofa-Volleyball als App
+# Volleyball als App
 
 Beachvolleyball für zwei Spieler: lokal an einer Tastatur, per Touch am Handy oder online mit einem Freund.
 
