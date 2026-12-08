@@ -150,7 +150,7 @@ var COLS=[{n:'Blau',c:'#2f8cff',d:'#1d57b8',l:'#9cc4ff'},{n:'Rot',c:'#ff5468',d:
 var colOv=null;
 function tc(t){var c=colOv||(CFG.col||[0,1]);return COLS[c[t]]||COLS[t];}
 function tname(t){return tc(t).n;}
-var DIFF=[{n:'Leicht',sp:.72,err:150,dive:.01,fast:.9},{n:'Mittel',sp:.9,err:90,dive:.03,fast:.7},{n:'Schwer',sp:1,err:24,dive:.05,fast:.6}];
+var DIFF=[{n:'Leicht',sp:.72,err:150,dive:.01,fast:.9,rt:.52},{n:'Mittel',sp:.88,err:90,dive:.03,fast:.7,rt:.4},{n:'Schwer',sp:.98,err:30,dive:.05,fast:.6,rt:.3}];
 function dif(cfg){return DIFF[cfg.diff==null?1:cfg.diff]||DIFF[1];}
 
 /* ---------- Ton ---------- */
@@ -255,9 +255,9 @@ function Volley(cfg,opts){
   function holdBall(){var p=srvPlayer(),dir=p.team===0?1:-1;s.b.x=p.x+dir*16;s.b.y=p.y-108+Math.sin(s.time*5)*3;}
 
   /* Zielwahl: offene Stelle im gegnerischen Feld */
-  function pickTarget(t,minR,maxR){
+  function pickTarget(t,minR,maxR,n){
     var side=t===0?1:-1,opp=team(1-t),best=NX+side*250,bs=-1;
-    for(var i=0;i<6;i++){
+    for(var i=0;i<(n||6);i++){
       var x=NX+side*(minR+Math.random()*(maxR-minR)),d=999;
       opp.forEach(function(o){d=Math.min(d,Math.abs(o.x-x));});
       d+=Math.random()*60;
@@ -269,7 +269,7 @@ function Volley(cfg,opts){
     var vy=-Math.sqrt(2*G*Math.max(10,by-ay)),tu=-vy/G,td=Math.sqrt(2*Math.max(10,ty-ay)/G),t=tu+td;
     return {vx:clamp((tx-bx)/t,-760,760),vy:vy};
   }
-  function aimFlat(bx,by,tx,ty,t){return {vx:clamp((tx-bx)/t,-900,900),vy:(ty-by-.5*G*t*t)/t};}
+  function aimFlat(bx,by,tx,ty,t){return {vx:clamp((tx-bx)/t,-1300,1300),vy:(ty-by-.5*G*t*t)/t};}
   function clears(bx,by,v){
     if(v.vx===0)return true;
     var tn=(NX-bx)/v.vx;
@@ -279,7 +279,8 @@ function Volley(cfg,opts){
   }
   function launch(v,kind,p){
     var b=s.b,sp=Math.sqrt(v.vx*v.vx+v.vy*v.vy);
-    if(sp>980){v.vx*=980/sp;v.vy*=980/sp;}
+    var cap=kind==='smash'?1350:980;
+    if(sp>cap){v.vx*=cap/sp;v.vy*=cap/sp;}
     b.vx=v.vx;b.vy=v.vy;b.held=false;s.hitT=s.time;
     sfx(kind,b.x,b.y);
     if(kind==='smash'){s.shake=Math.max(s.shake,5);}
@@ -335,14 +336,14 @@ function Volley(cfg,opts){
     var low=dv||b.y>p.y-62;
     var kind=lob?'lob':air?'smash':(toward&&!dv?'over':'up'),v=null,pritsch=!air&&!low,fast=pritsch&&back&&kind==='up';
     p.pose=air?'smash':(low?'bagger':'pritsch');
-    var lt0=0;var lt=lob?'LOB':dv?'TAUCHEN!':air?'SCHMETTERN':(low?'BAGGERN':(kind==='up'?(fast?'PRITSCHEN SCHNELL':'PRITSCHEN HOCH'):'PRITSCHEN'));
+    var lt0=0;var lt=lob?'KURZER BALL':dv?'TAUCHEN!':air?'SCHMETTERN':(low?'BAGGERN':(kind==='up'?(fast?'PRITSCHEN SCHNELL':'PRITSCHEN HOCH'):'PRITSCHEN'));
     s.lbl={t:lt,x:p.x,y:p.y-150,l:.9,c:tc(p.team).l};
     p.sw=.3;
     if(kind==='lob'){
-      var tl=pickTarget(p.team,230,430),al=70;
-      for(var q=0;q<5;q++){v=aimApex(b.x,b.y,tl,FL-10,Math.min(b.y-200,al));if(clears(b.x,b.y,v))break;al-=20;}
+      var tl=pickTarget(p.team,40,170,10),al=b.y-80;
+      for(var q=0;q<6;q++){v=aimApex(b.x,b.y,tl,FL-10,Math.min(b.y-80,al));if(clears(b.x,b.y,v))break;al-=30;}
     }else if(kind==='smash'){
-      var tx=pickTarget(p.team,90,420),ts=[.36,.44,.54,.66,.82,1.0];
+      var tx=pickTarget(p.team,70,400,12),ts=[.27,.32,.38,.46,.57,.72,.95];
       for(var i=0;i<ts.length;i++){v=aimFlat(b.x,b.y,tx,FL-8,ts[i]);if(clears(b.x,b.y,v))break;v=null;}
       if(!v){v=overShot(p,true);kind='over';}
     }else if(kind==='over'){
@@ -411,7 +412,7 @@ function Volley(cfg,opts){
   /* Bot */
   function aiStep(p,dt){
     var a=p.ai,b=s.b,dir=p.team===0?1:-1,mates=team(p.team),r={mx:0,jump:false,hit:false};
-    p.intent=0;
+    p.intent=0;p.want='hit';
     function go(x){var d=x-p.x;r.mx=Math.abs(d)>14?sgn(d):0;}
     if(s.phase==='count'||s.phase==='serve'){
       if(s.phase==='serve'&&srvPlayer()===p){a.d-=dt;if(a.d<=0)r.hit=true;}
@@ -422,6 +423,7 @@ function Volley(cfg,opts){
     var side=function(x){return (x<NX)===(p.team===0);};
     var pr=s.pred;
     if(!side(pr.x)){go(homeX(p));return r;}
+    if(s.lastTeam!==p.team&&s.time-(s.hitT||-9)<dif(cfg).rt){return r;}
     var best=null,bd=9999;
     mates.forEach(function(c){
       if(mates.length>1&&s.lastTeam===p.team&&s.cnt>=1&&s.lastP===c.id)return;
@@ -446,7 +448,7 @@ function Volley(cfg,opts){
     }else{
       if(b.y<FL-150&&dx<90&&p.y>=FL-2&&p.jc<=0&&b.vy>-120){r.jump=true;}
       if(r.jump||(p.y<FL-2&&dx<95))r.hit=true;
-      else if(b.y>=FL-175&&p.y>=FL-2&&dx<90&&b.vy>-60){p.intent=1;r.hit=true;}
+      else if(b.y>=FL-175&&p.y>=FL-2&&dx<90&&b.vy>-60){p.intent=1;if(a.r<.35)p.want='lob';r.hit=true;}
     }
     return r;
   }
@@ -479,6 +481,7 @@ function Volley(cfg,opts){
       if(p.y<FL||p.vy<0){p.vy+=PG*dt;p.y+=p.vy*dt;if(p.y>=FL){p.y=FL;p.vy=0;}}
       p.walk+=Math.abs(p.x-ox)*.16;
       p.sw=Math.max(0,p.sw-dt);p.buf=Math.max(0,p.buf-dt);p.hc-=dt;p.jc-=dt;
+      if(p.human<0&&s.phase==='play'&&s.lastTeam===p.team&&(s.cnt>=3||(team(p.team).length>1&&s.lastP===p.id)))p.buf=0;
       if(p.buf>0&&p.hc<=0){
         if(s.phase==='serve'){
           if(p===srvPlayer()){doServe(p);p.buf=0;p.hc=.3;}
@@ -969,7 +972,7 @@ function howto(){
     '<b>Pritschen</b><span>Ball hoch (über der Brust): SCHLAG. Hoch zum Mitspieler, oder schnell, wenn du vom Netz weg hältst.</span>'+
     '<b>Rüberspielen</b><span>Beim Schlag zum Netz halten.</span>'+
     '<b>Schmettern</b><span>In der Luft SCHLAG drücken: hart und flach rüber.</span>'+
-    '<b>Lob</b><span>LOB: hoch und weit ins gegnerische Feld.</span>'+
+    '<b>Lob</b><span>LOB: kurzer Ball knapp hinters Netz, dorthin wo kein Gegner steht.</span>'+
     '<b>Tauchen</b><span>TAUCHEN: flach nach vorn, rettet tiefe Bälle.</span>'+
     '<b>Aufschlag</b><span>SCHLAG. Zum Netz halten = hart. LOB = Flatterball.</span>'+
     '<b>Fehler</b><span>Netzberührung, 4 Berührungen, Doppelberührung oder Ball ins Aus.</span></div>',menu);
