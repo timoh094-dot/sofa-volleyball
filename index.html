@@ -302,15 +302,15 @@ function Volley(cfg,opts){
     s.lastTeam=t;s.lastP=p.id;
     if(fault){point(1-t,fault+'!','fault');}
   }
-  /* Aufschlagarten: normal, Sprung (in der Luft), Flatter (LOB), Schmetter (Taste TAUCHEN beim Aufschlag) */
+  /* Aufschlagarten: am Boden SCHLAG = normal, LOB = Flatter. In der Luft (nach SPRUNG): SCHLAG = Schmetter, LOB = Sprung-Flatter. */
   function doServe(p){
     var b=s.b,hs=p.human>=0?held[p.human]:null,want=p.want||'hit',type=p.svType||null,i,ts,v=null;
     p.want='hit';
     if(!type){
-      if(hs)type=want==='smashserve'?'smash':want==='lob'?'flat':(p.y<FL-14?'jump':'normal');
-      else{var r=Math.random();type=r<.25?'smash':r<.5?'flat':r<.75?'jump':'normal';}
-      if((type==='smash'||type==='jump')&&p.y>=FL-2){
-        p.svType=type;p.vy=type==='smash'?-700:-600;p.sp=true;p.buf=0;
+      if(hs){var air=p.y<FL-14;type=want==='lob'?(air?'jflat':'flat'):(air?'smash':'normal');}
+      else{var r=Math.random();type=r<.25?'smash':r<.5?'jflat':r<.75?'flat':'normal';}
+      if((type==='smash'||type==='jflat')&&p.y>=FL-2){
+        p.svType=type;p.vy=-700;p.sp=true;p.buf=0;
         spawn(p.x,FL-4,6,'#e9c987');
         return false;
       }
@@ -320,17 +320,12 @@ function Volley(cfg,opts){
     if(type==='smash'){
       ts=[.55,.62,.7,.8,.92,1.05,1.2];
       for(i=0;i<ts.length;i++){v=aimFlat(b.x,b.y,tx,FL-10,ts[i]);if(clears(b.x,b.y,v,26))break;v=null;}
-      if(v){lt='SCHMETTERAUFSCHLAG';snd='smash';p.pose='smash';}else type='jump';
+      if(v){lt='SCHMETTERAUFSCHLAG';snd='smash';p.pose='smash';}
     }
-    if(type==='flat'){
-      ts=[.95,1.05,1.2,1.4,1.6];
+    if(!v&&(type==='flat'||type==='jflat')){
+      ts=type==='jflat'?[.7,.8,.95,1.1,1.3,1.5]:[.95,1.05,1.2,1.4,1.6];
       for(i=0;i<ts.length;i++){v=aimFlat(b.x,b.y,tx,FL-10,ts[i]);if(clears(b.x,b.y,v))break;v=null;}
-      if(v)lt='FLATTERAUFSCHLAG';
-    }
-    if(!v&&type==='jump'){
-      var ay=150;
-      for(i=0;i<7;i++){v=aimApex(b.x,b.y,tx,FL-10,ay);if(clears(b.x,b.y,v))break;ay-=15;}
-      lt='SPRUNGAUFSCHLAG';p.pose='smash';
+      if(v){lt=type==='jflat'?'SPRUNG-FLATTER':'FLATTERAUFSCHLAG';if(type==='jflat')p.pose='smash';}
     }
     if(!v){
       var ay2=170;
@@ -618,7 +613,7 @@ function Volley(cfg,opts){
     press:function(slot,kind,remote){
       s.pl.forEach(function(p){
         if(p.human!==slot)return;
-        if(kind==='dive'&&s.phase==='serve'){if(p===srvPlayer()&&!p.sp){p.want='smashserve';p.buf=.14;p.sw=.25;}return;}
+        if(kind==='dive'&&s.phase==='serve')return;
         if(kind==='dive'){startDive(p);return;}
         p.buf=remote?.3:.14;p.rb=remote?22:0;p.sw=.25;p.want=kind==='lob'?'lob':'hit';
       });
@@ -1043,7 +1038,7 @@ function howto(){
     '<b>Schmettern</b><span>In der Luft SCHLAG drücken: hart und flach rüber.</span>'+
     '<b>Lob</b><span>LOB: kurzer Ball knapp hinters Netz, dorthin wo kein Gegner steht.</span>'+
     '<b>Tauchen</b><span>TAUCHEN: flach nach vorn, rettet tiefe Bälle.</span>'+
-    '<b>Aufschlag</b><span>SCHLAG: normal. SPRUNG, dann SCHLAG in der Luft: Sprungaufschlag. LOB: Flatteraufschlag (flach). SCHMETTER (Taste TAUCHEN, am PC S/K): Schmetteraufschlag, springt selbst und schlägt sehr hart.</span>'+
+    '<b>Aufschlag</b><span>SCHLAG: normal. LOB: Flatteraufschlag. Erst SPRUNG, dann in der Luft SCHLAG: Schmetteraufschlag (sehr hart). In der Luft LOB: Sprung-Flatter.</span>'+
     '<b>Fehler</b><span>Netzberührung, 4 Berührungen, Doppelberührung oder Ball ins Aus.</span></div>',menu);
 }
 function settings(){
@@ -1306,7 +1301,7 @@ function padLabels(){
     var flag=srv?'1':'0';
     if(pad.getAttribute('data-sv')===flag)return;
     pad.setAttribute('data-sv',flag);
-    var L=srv?{hit:'AUFSCHLAG',lob:'FLATTER',dive:'SCHMETTER'}:{hit:'SCHLAG',lob:'LOB',dive:'TAUCHEN'};
+    var L=srv?{hit:'AUFSCHLAG',lob:'FLATTER',dive:'TAUCHEN'}:{hit:'SCHLAG',lob:'LOB',dive:'TAUCHEN'};
     pad.querySelectorAll('.tb').forEach(function(b){var k=b.getAttribute('data-k');if(L[k])b.textContent=L[k];});
   });
 }
