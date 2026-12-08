@@ -53,6 +53,19 @@ body.playing #rot{display:none!important}
   .tb{pointer-events:auto;--s:clamp(52px,19vh,86px)}
   body.two .tb{--s:clamp(40px,min(13vh,9vw),64px)}
 }
+.nav{display:flex;flex-direction:column;gap:10px}
+.navbtn{font:inherit;color:var(--text);text-align:left;background:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;display:flex;align-items:center;gap:12px;min-width:0}
+.navbtn:hover{border-color:var(--muted)}
+.navbtn .nt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.navbtn b{font:800 24px/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase}
+.navbtn .nt span{font-size:13.5px;color:var(--muted)}
+.navbtn i{font-style:normal;font-size:28px;color:var(--gold);line-height:1}
+.navbtn:first-child{border-color:var(--gold)}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.setrow>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.setrow>div:first-child b{font-weight:600}
+.setrow .muted{font-size:13px}
+.chip.back{align-self:flex-start}
 .names2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sw{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .sw button{width:38px;height:38px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
@@ -105,7 +118,7 @@ kbd{font:600 12px var(--body);background:var(--ink);border:1px solid var(--line)
 .hist{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
 .hist span:nth-child(even){text-align:right;font-weight:600}
 @media (max-width:560px){.modes{grid-template-columns:repeat(2,1fr)}}
-@media (max-height:480px){.card{padding:12px;gap:8px}.mode{padding:7px 9px}.mode span{display:none}.help{display:none}.card h2{font-size:26px}}
+@media (max-height:480px){.card{padding:12px;gap:8px}.navbtn{padding:8px 14px}.navbtn b{font-size:20px}.nav{gap:6px}.navbtn .nt span{font-size:12px}.mode{padding:7px 9px}.mode span{display:none}.help{display:none}.card h2{font-size:26px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 
@@ -790,7 +803,7 @@ window.addEventListener('resize',function(){fit();if(typeof applyLayout==='funct
 function show(html,btns,cls){
   var ov=$('ov');ov.hidden=false;
   ov.innerHTML='<div class="card '+(cls||'')+'">'+html+'<div class="btns" id="bt"></div></div>';
-  var bt=$('bt');primaryFn=null;
+  var bt=$('bt');primaryFn=null;backFn=null;
   (btns||[]).forEach(function(b){
     var e=document.createElement('button');e.type='button';e.className='btn'+(b.primary?' primary':'');e.textContent=b.label;
     e.addEventListener('click',b.fn);bt.appendChild(e);
@@ -798,7 +811,7 @@ function show(html,btns,cls){
   });
   var f=ov.querySelector('.btn.primary');if(f&&!('ontouchstart' in window))try{f.focus({preventScroll:true});}catch(e){}
 }
-function hide(){$('ov').hidden=true;primaryFn=null;}
+function hide(){$('ov').hidden=true;primaryFn=null;backFn=null;}
 function setPlaying(on){
   document.body.classList.toggle('playing',!!on);
 }
@@ -867,7 +880,7 @@ function startEdit(){
 function endEdit(){
   editing=false;LAY.on=!!LAY.dirty;saveLay();
   document.body.classList.remove('editing','custom');$('editbar').hidden=true;$('pads').innerHTML='';$('pads').style.removeProperty('--sc');
-  menu();
+  controlsSettings();
 }
 $('szm').addEventListener('click',function(){LAY.sc=clamp(Math.round((LAY.sc-.1)*10)/10,.6,1.6);LAY.dirty=1;saveLay();applyLayout();});
 $('szp').addEventListener('click',function(){LAY.sc=clamp(Math.round((LAY.sc+.1)*10)/10,.6,1.6);LAY.dirty=1;saveLay();applyLayout();});
@@ -882,28 +895,49 @@ function refreshUi(){
   setTimeout(fit,0);
 }
 
+var backFn=null;
+function screen(eyebrow,title,body,back,primary){
+  show((back?'<div><button type="button" class="chip back" id="bk">‹ Zurück</button></div>':'')+'<p class="eyebrow">'+eyebrow+'</p><h2>'+title+'</h2>'+body,[],'menuCard');
+  backFn=back||null;
+  if(back)$('bk').addEventListener('click',back);
+  if(primary)primaryFn=primary;
+  var ov=$('ov');ov.scrollTop=0;
+}
+function navBtn(i,t,sub,extra){return '<button type="button" class="navbtn" data-nav="'+i+'"'+(extra||'')+'><span class="nt"><b>'+t+'</b><span>'+sub+'</span></span><i>›</i></button>';}
+function wireNav(fns){$('ov').querySelectorAll('[data-nav]').forEach(function(b,i){b.addEventListener('click',fns[i]);});}
+function summary(){return cfgText(CFG)+' · Bots '+DIFF[CFG.diff].n;}
+
 function menu(){
   game=null;leaveNet();paused=false;resultShown=false;clearHeld();
-  var cards=Object.keys(MODES).map(function(k){var m=MODES[k];return '<button type="button" class="mode" data-m="'+k+'"><i>'+m.k+'</i><b>'+esc(m.t)+'</b><span>'+esc(m.sub)+'</span></button>';}).join('');
+  var stl=ST.played>0?'<p class="muted">Deine Siege: '+ST.wins+' von '+ST.played+' · Serie '+ST.streak+' · Rekord '+ST.best+'</p>':'';
+  screen('Beachvolleyball','Volleyball',stl+'<div class="nav">'+
+    navBtn(1,'Spielen','Gegen Bots, zu zweit oder 2 gegen 2')+
+    navBtn(2,'Online','Mit einem Freund auf zwei Geräten')+
+    navBtn(3,'Einstellungen','Punkte, Bots, Steuerung, Namen, Ton')+
+    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div>',null,playMenu);
+  wireNav([playMenu,onlineMenu,settingsMenu,howto]);
+  refreshUi();
+}
+function playMenu(){
+  var cards=Object.keys(MODES).map(function(k){var m=MODES[k];return '<button type="button" class="mode" data-nav="'+m.k+'" data-m="'+k+'"><i>'+m.k+'</i><b>'+esc(m.t)+'</b><span>'+esc(m.sub)+'</span></button>';}).join('');
+  screen('Spielen','Spielart wählen','<div class="modes">'+cards+'</div><div class="row2"><span class="muted">'+esc(summary())+'</span><button type="button" class="chip" id="chg">Ändern</button></div>',menu,function(){start(modeKey);});
+  $('ov').querySelectorAll('.mode').forEach(function(b){b.addEventListener('click',function(){start(b.getAttribute('data-m'));});});
+  $('chg').addEventListener('click',gameSettings);
+}
+function settingsMenu(){
+  screen('Einstellungen','Einstellungen','<div class="nav">'+
+    navBtn(1,'Spiel','Punkte, Sätze, Bot-Stärke · '+esc(summary()))+
+    navBtn(2,'Steuerung','Touch-Tasten und Tastenbelegung')+
+    navBtn(3,'Namen &amp; Farben','Spielernamen und Trikots')+
+    navBtn(4,'Ton: '+(muted?'aus':'an'),'Meeresrauschen, Jubel und Effekte','')+'</div>',menu);
+  wireNav([gameSettings,controlsSettings,settings,function(){setMuted(!muted);refreshUi();settingsMenu();}]);
+}
+function gameSettings(){
   var segs=[1,2,3].map(function(k){return '<button type="button" data-l="'+k+'"'+(k===CFG.sw?' class="on"':'')+'>'+(k===1?'1 Satz':'Best of '+(k*2-1))+'</button>';}).join('');
   var dsegs=DIFF.map(function(d,i){return '<button type="button" data-d="'+i+'"'+(i===CFG.diff?' class="on"':'')+'>'+d.n+'</button>';}).join('');
-  var stl=ST.played>0?'<p class="muted">Deine Siege: '+ST.wins+' von '+ST.played+' · Serie '+ST.streak+' · Rekord '+ST.best+'</p>':'';
-  show('<p class="eyebrow">Beachvolleyball</p><h2>Volleyball</h2>'+stl+
-    '<div class="modes">'+cards+'<button type="button" class="mode online" data-m="online"><i>7</i><b>Online</b><span>1 gegen 1 mit einem Freund</span></button></div>'+
-    '<div class="row2"><div class="stepper">Punkte bis <button type="button" id="pm" aria-label="weniger">\u2212</button><b id="ptsv">'+CFG.pts+'</b><button type="button" id="pp" aria-label="mehr">+</button></div><div class="seg" id="seg">'+segs+'</div></div>'+
-    '<div class="row2"><div class="stepper">Bots</div><div class="seg" id="dseg">'+dsegs+'</div><button type="button" class="chip" id="setBtn">Namen &amp; Farben</button></div>'+
-    '<div class="row2"><button type="button" class="chip" id="tglTouch">Touch-Tasten: '+(touchOn?'an':'aus')+'</button><button type="button" class="chip" id="editPads">Tasten anordnen</button></div>'+
-    '<div class="help"><b>Laufen / Springen</b><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>W</kbd> &nbsp;·&nbsp; Spieler 2: <kbd>J</kbd> <kbd>L</kbd> / <kbd>I</kbd></span>'+
-    '<b>Lob / Tauchen</b><span><kbd>Q</kbd> / <kbd>S</kbd> &nbsp;·&nbsp; Spieler 2: <kbd>U</kbd> / <kbd>K</kbd></span>'+
-    '<b>SCHLAG</b><span><kbd>E</kbd> &nbsp;·&nbsp; Spieler 2: <kbd>O</kbd></span>'+
-    '<b>So spielst du</b><span>Ball tief: <b style="display:inline">Baggern</b>. Ball hoch: <b style="display:inline">Pritschen</b> (hoch, oder schnell wenn du vom Netz weg hältst). Dabei zum Netz laufen: rüberspielen. In der Luft: Schmettern. Aufschlag: SCHLAG, zum Netz halten = hart, LOB = Flatterball. Pro Seite max. 3 Berührungen.</span></div>',
-    [],'menuCard');
-  $('ov').querySelectorAll('.mode').forEach(function(b){b.addEventListener('click',function(){
-    var m=b.getAttribute('data-m');if(m==='online')onlineMenu();else start(m);
-  });});
-  $('seg').querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){
-    CFG.sw=+b.getAttribute('data-l');saveCfg();$('seg').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
-  });});
+  screen('Einstellungen','Spiel','<div class="setrow"><div><b>Punkte bis</b><span class="muted">So viele Punkte gewinnen einen Satz (mit 2 Punkten Vorsprung).</span></div><div class="stepper"><button type="button" id="pm" aria-label="weniger">−</button><b id="ptsv">'+CFG.pts+'</b><button type="button" id="pp" aria-label="mehr">+</button></div></div>'+
+    '<div class="setrow"><div><b>Sätze</b><span class="muted">Wie viele Sätze das Spiel dauert.</span></div><div class="seg" id="seg">'+segs+'</div></div>'+
+    '<div class="setrow"><div><b>Bots</b><span class="muted">Wie gut die Bots spielen.</span></div><div class="seg" id="dseg">'+dsegs+'</div></div>',settingsMenu);
   function bumpPts(d){CFG.pts=clamp(CFG.pts+d,3,50);$('ptsv').textContent=CFG.pts;saveCfg();}
   [['pm',-1],['pp',1]].forEach(function(x){
     var el=$(x[0]),tm=null,iv=null;
@@ -912,23 +946,43 @@ function menu(){
     ['pointerup','pointerleave','pointercancel'].forEach(function(ev){el.addEventListener(ev,stop);});
     el.addEventListener('keydown',function(e){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();bumpPts(x[1]);}});
   });
-  $('editPads').addEventListener('click',startEdit);
-  $('setBtn').addEventListener('click',settings);
+  $('seg').querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){
+    CFG.sw=+b.getAttribute('data-l');saveCfg();$('seg').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
+  });});
   $('dseg').querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){
     CFG.diff=+b.getAttribute('data-d');saveCfg();$('dseg').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
   });});
-  $('tglTouch').addEventListener('click',function(){touchOn=!touchOn;$('tglTouch').textContent='Touch-Tasten: '+(touchOn?'an':'aus');refreshUi();});
-  primaryFn=function(){start(modeKey);};
-  refreshUi();
+}
+function controlsSettings(){
+  screen('Einstellungen','Steuerung','<div class="setrow"><div><b>Touch-Tasten</b><span class="muted">Tasten auf dem Bildschirm für Handy und Tablet.</span></div><button type="button" class="chip" id="tglTouch">'+(touchOn?'An':'Aus')+'</button></div>'+
+    '<div class="setrow"><div><b>Tasten anordnen</b><span class="muted">Knöpfe verschieben und die Größe ändern (ein Spieler am Handy).</span></div><button type="button" class="chip" id="editPads">Anordnen</button></div>'+
+    '<div class="help"><b>Spieler 1</b><span><kbd>A</kbd> <kbd>D</kbd> laufen · <kbd>W</kbd> Sprung · <kbd>E</kbd> Schlag · <kbd>Q</kbd> Lob · <kbd>S</kbd> Tauchen</span>'+
+    '<b>Spieler 2</b><span><kbd>J</kbd> <kbd>L</kbd> laufen · <kbd>I</kbd> Sprung · <kbd>O</kbd> Schlag · <kbd>U</kbd> Lob · <kbd>K</kbd> Tauchen</span>'+
+    '<b>Sonst</b><span><kbd>Leertaste</kbd> weiter · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton</span></div>',settingsMenu);
+  $('tglTouch').addEventListener('click',function(){touchOn=!touchOn;$('tglTouch').textContent=touchOn?'An':'Aus';refreshUi();});
+  $('editPads').addEventListener('click',startEdit);
+}
+function howto(){
+  screen('Anleitung','So spielst du','<div class="help">'+
+    '<b>Ziel</b><span>Der Ball muss auf der Seite des Gegners den Boden berühren. Pro Seite sind höchstens 3 Berührungen erlaubt, bei 2 gegen 2 nie zweimal derselbe Spieler hintereinander.</span>'+
+    '<b>Baggern</b><span>Ball tief (unter der Brust): SCHLAG. Der Ball geht hoch.</span>'+
+    '<b>Pritschen</b><span>Ball hoch (über der Brust): SCHLAG. Hoch zum Mitspieler, oder schnell, wenn du vom Netz weg hältst.</span>'+
+    '<b>Rüberspielen</b><span>Beim Schlag zum Netz halten.</span>'+
+    '<b>Schmettern</b><span>In der Luft SCHLAG drücken: hart und flach rüber.</span>'+
+    '<b>Lob</b><span>LOB: hoch und weit ins gegnerische Feld.</span>'+
+    '<b>Tauchen</b><span>TAUCHEN: flach nach vorn, rettet tiefe Bälle.</span>'+
+    '<b>Aufschlag</b><span>SCHLAG. Zum Netz halten = hart. LOB = Flatterball.</span>'+
+    '<b>Fehler</b><span>Netzberührung, 4 Berührungen, Doppelberührung oder Ball ins Aus.</span></div>',menu);
 }
 function settings(){
   function chips(t){return COLS.map(function(c,i){return '<button type="button" data-t="'+t+'" data-i="'+i+'" aria-label="'+c.n+'" style="background:'+c.c+'"'+(CFG.col[t]===i?' class="on"':'')+'></button>';}).join('');}
-  show('<p class="eyebrow">Einstellungen</p><h2>Namen &amp; Farben</h2>'+
+  function save(){CFG.n=[cleanName($('nm1').value,''),cleanName($('nm2').value,'')];saveCfg();}
+  screen('Einstellungen','Namen &amp; Farben',
     '<div class="names2"><label class="field">Name Spieler 1<input id="nm1" maxlength="14" placeholder="Spieler 1" value="'+esc(CFG.n[0])+'"></label>'+
     '<label class="field">Name Spieler 2<input id="nm2" maxlength="14" placeholder="Spieler 2" value="'+esc(CFG.n[1])+'"></label></div>'+
     '<div><p class="muted">Trikot links</p><div class="sw" id="sw0">'+chips(0)+'</div></div>'+
     '<div><p class="muted">Trikot rechts</p><div class="sw" id="sw1">'+chips(1)+'</div></div>',
-    [{label:'Fertig (Enter)',primary:true,fn:function(){CFG.n=[cleanName($('nm1').value,''),cleanName($('nm2').value,'')];saveCfg();menu();}}]);
+    function(){save();settingsMenu();},function(){save();settingsMenu();});
   $('ov').querySelectorAll('.sw button').forEach(function(b){b.addEventListener('click',function(){
     var t=+b.getAttribute('data-t'),i=+b.getAttribute('data-i'),o=1-t;
     if(CFG.col[o]===i)CFG.col[o]=CFG.col[t];
@@ -1151,13 +1205,11 @@ window.addEventListener('keydown',function(e){
   if(m){if(!(e.repeat&&PRESS[m[1]]))input(m[0],m[1],true);return;}
   if(e.repeat)return;
   if(e.code==='Space'||e.code==='Enter'){if(primaryFn)primaryFn();return;}
-  if(e.code==='Escape'||e.code==='KeyP'){if(game&&!net)pause();else if(!game)menu();return;}
+  if(e.code==='Escape'||e.code==='KeyP'){if(game&&!net)pause();else if(!game){if(backFn)backFn();else menu();}return;}
   if(e.code==='KeyM'){setMuted(!muted);refreshUi();return;}
-  if(!game){
-    var dm=/^Digit([1-7])$/.exec(e.code);
-    if(dm&&!$('ov').hidden&&$('ov').querySelector('.modes')){
-      var k=Object.keys(MODES)[+dm[1]-1];if(k)start(k);else onlineMenu();
-    }
+  if(!game&&!$('ov').hidden){
+    var dm=/^Digit([1-9])$/.exec(e.code);
+    if(dm){var nb=$('ov').querySelectorAll('[data-nav]')[+dm[1]-1];if(nb)nb.click();}
   }
 },true);
 window.addEventListener('keyup',function(e){
