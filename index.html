@@ -53,6 +53,10 @@ body.playing #rot{display:none!important}
   .tb{pointer-events:auto;--s:clamp(52px,19vh,86px)}
   body.two .tb{--s:clamp(40px,min(13vh,9vw),64px)}
 }
+.names2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.sw button{width:38px;height:38px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
+.sw button.on{border-color:#fff}
 .stepper{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
 .stepper b{min-width:2ch;text-align:center;color:var(--text);font:800 24px/1 var(--display)}
 .stepper button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--ink);color:var(--text);font:700 20px/1 var(--body);cursor:pointer;touch-action:manipulation}
@@ -129,15 +133,52 @@ function clamp(v,a,b){return v<a?a:v>b?b:v;}
 
 var cv=$('cv'),ctx=cv.getContext('2d');
 var W=960,H=540,FL=410,NX=480,NH=125,NT=FL-NH,BR=14,G=900,PG=2000,JV=-800,SP=320,REACH=78,LX=40,RX=W-40;
-var BLUE='#2f8cff',RED='#ff5468';
+var COLS=[{n:'Blau',c:'#2f8cff',d:'#1d57b8',l:'#9cc4ff'},{n:'Rot',c:'#ff5468',d:'#b4313f',l:'#ffb0ba'},{n:'Grün',c:'#2fc27a',d:'#1c8450',l:'#a6f0c9'},{n:'Gelb',c:'#f2c230',d:'#b08712',l:'#ffe699'},{n:'Lila',c:'#9b6cff',d:'#6439c9',l:'#d2bcff'},{n:'Orange',c:'#ff8a2b',d:'#b8570f',l:'#ffc999'},{n:'Schwarz',c:'#3a3f4d',d:'#1e222c',l:'#b9bfcc'},{n:'Weiß',c:'#e9edf5',d:'#aab2c4',l:'#ffffff'}];
+var colOv=null;
+function tc(t){var c=colOv||(CFG.col||[0,1]);return COLS[c[t]]||COLS[t];}
+function tname(t){return tc(t).n;}
+var DIFF=[{n:'Leicht',sp:.72,err:150,dive:.01,fast:.9},{n:'Mittel',sp:.9,err:90,dive:.03,fast:.7},{n:'Schwer',sp:1,err:24,dive:.05,fast:.6}];
+function dif(cfg){return DIFF[cfg.diff==null?1:cfg.diff]||DIFF[1];}
 
 /* ---------- Ton ---------- */
 var AC=null,muted=false;
+var amb=null;
+function ensureAC(){
+  if(muted)return false;
+  try{
+    if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return false;AC=new C();}
+    if(AC.state==='suspended')AC.resume();
+    if(!amb){
+      var n=AC.sampleRate*3,buf=AC.createBuffer(1,n,AC.sampleRate),dd=buf.getChannelData(0),i;
+      for(i=0;i<n;i++)dd[i]=Math.random()*2-1;
+      var src=AC.createBufferSource();src.buffer=buf;src.loop=true;
+      var lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=480;
+      var g=AC.createGain();g.gain.value=.03;
+      var lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=.11;lg.gain.value=.014;lfo.connect(lg);lg.connect(g.gain);
+      var mg=AC.createGain();mg.gain.value=1;
+      src.connect(lp);lp.connect(g);g.connect(mg);mg.connect(AC.destination);src.start();lfo.start();
+      amb={mg:mg};
+    }
+    if(amb)amb.mg.gain.value=1;
+    return true;
+  }catch(e){return false;}
+}
+function setMuted(m){muted=m;if(amb)try{amb.mg.gain.value=m?0:1;}catch(e){}}
+function noiseBurst(d,v,f){
+  if(!ensureAC())return;
+  try{
+    var n=Math.floor(AC.sampleRate*d),buf=AC.createBuffer(1,n,AC.sampleRate),dd=buf.getChannelData(0),i;
+    for(i=0;i<n;i++)dd[i]=Math.random()*2-1;
+    var src=AC.createBufferSource();src.buffer=buf;
+    var fl=AC.createBiquadFilter();fl.type='bandpass';fl.frequency.value=f;fl.Q.value=.7;
+    var g=AC.createGain(),t=AC.currentTime;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(v,t+d*.3);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    src.connect(fl);fl.connect(g);g.connect(AC.destination);src.start(t);
+  }catch(e){}
+}
 function beep(f,d,type,v,f2){
   if(muted)return;
   try{
-    if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();}
-    if(AC.state==='suspended')AC.resume();
+    if(!ensureAC())return;
     var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
     o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
     g.gain.setValueAtTime(v||.15,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
@@ -151,10 +192,10 @@ function playKind(k){
   else if(k==='smash')beep(180,.16,'sawtooth',.2,70);
   else if(k==='serve')beep(300,.12,'triangle',.2,520);
   else if(k==='net')beep(120,.08,'square',.1,90);
-  else if(k==='floor')beep(110,.14,'sine',.25,60);
-  else if(k==='point'){beep(520,.12,'sine',.18);setTimeout(function(){beep(780,.18,'sine',.18);},110);}
+  else if(k==='floor'){noiseBurst(.14,.07,320);beep(110,.14,'sine',.25,60);}
+  else if(k==='point'){noiseBurst(.9,.05,1700);beep(520,.12,'sine',.18);setTimeout(function(){beep(780,.18,'sine',.18);},110);}
   else if(k==='fault')beep(150,.25,'sawtooth',.15,90);
-  else if(k==='win'){[523,659,784,1046].forEach(function(f,i){setTimeout(function(){beep(f,.2,'triangle',.2);},i*130);});}
+  else if(k==='win'){noiseBurst(2,.08,1500);[523,659,784,1046].forEach(function(f,i){setTimeout(function(){beep(f,.2,'triangle',.2);},i*130);});}
 }
 
 /* ---------- Spiel-Engine ---------- */
@@ -247,10 +288,22 @@ function Volley(cfg,opts){
     if(fault){point(1-t,fault+'!','fault');}
   }
   function doServe(p){
-    var b=s.b,tx=pickTarget(p.team,170,400),ay=170,v;
-    for(var i=0;i<7;i++){v=aimApex(b.x,b.y,tx,FL-10,Math.min(b.y-90,ay));if(clears(b.x,b.y,v))break;ay-=25;}
-    s.phase='play';s.lastTeam=p.team;s.lastP=p.id;s.cnt=1;p.tl=s.time;p.sw=.25;
-    launch(v,'serve',p);s.msg='';s.msgT=0;
+    var b=s.b,dir=p.team===0?1:-1,hs=p.human>=0?held[p.human]:null,want=p.want||'hit';p.want='hit';
+    var hard=hs?(dir>0?!!hs.b:!!hs.a):Math.random()<.3,flt=want==='lob';
+    var tx=pickTarget(p.team,170,400),v=null,lt='AUFSCHLAG',snd='serve',i;
+    if(hard&&!flt){
+      var ts=[.55,.65,.8,.95,1.1];
+      for(i=0;i<ts.length;i++){v=aimFlat(b.x,b.y,tx,FL-10,ts[i]);if(clears(b.x,b.y,v))break;v=null;}
+      if(v){lt='SPRUNGAUFSCHLAG';snd='smash';if(p.y>=FL-2)p.vy=-560;p.pose='smash';}
+    }
+    if(!v){
+      var ay=flt?60:170;
+      if(flt)lt='FLATTERBALL';
+      for(i=0;i<7;i++){v=aimApex(b.x,b.y,tx,FL-10,Math.min(b.y-90,ay));if(clears(b.x,b.y,v))break;ay-=25;}
+    }
+    s.lbl={t:lt,x:p.x,y:p.y-150,l:.9,c:tc(p.team).l};
+    s.phase='play';s.lastTeam=p.team;s.lastP=p.id;s.cnt=1;p.tl=s.time;p.sw=.25;s.lastKind='serve';
+    launch(v,snd,p);s.msg='';s.msgT=0;
   }
   function startDive(p){
     if(p.dive>0||p.stun>0||p.dc>0||p.y<FL-2||(s.phase!=='play'&&s.phase!=='serve'))return;
@@ -262,6 +315,7 @@ function Volley(cfg,opts){
   function doHit(p){
     var b=s.b,dir=p.team===0?1:-1,hs=p.human>=0?held[p.human]:null;
     var want=p.want||'hit';p.want='hit';
+    if(p.y<FL-14&&want!=='dive'&&Math.abs(p.x-NX)<37){point(1-p.team,'Netzberührung!','fault');return;}
     var dv=want==='dive',lob=want==='lob',air=p.y<FL-14&&!dv;
     var toward=hs?(dir>0?!!hs.b:!!hs.a):p.intent===1;
     var back=hs?(dir>0?!!hs.a:!!hs.b):p.intent===3;
@@ -269,7 +323,7 @@ function Volley(cfg,opts){
     var kind=lob?'lob':air?'smash':(toward&&!dv?'over':'up'),v=null,pritsch=!air&&!low,fast=pritsch&&back&&kind==='up';
     p.pose=air?'smash':(low?'bagger':'pritsch');
     var lt0=0;var lt=lob?'LOB':dv?'TAUCHEN!':air?'SCHMETTERN':(low?'BAGGERN':(kind==='up'?(fast?'PRITSCHEN SCHNELL':'PRITSCHEN HOCH'):'PRITSCHEN'));
-    s.lbl={t:lt,x:p.x,y:p.y-150,l:.9,c:p.team===0?'#9cc4ff':'#ffb0ba'};
+    s.lbl={t:lt,x:p.x,y:p.y-150,l:.9,c:tc(p.team).l};
     p.sw=.3;
     if(kind==='lob'){
       var tl=pickTarget(p.team,230,430),al=70;
@@ -297,7 +351,7 @@ function Volley(cfg,opts){
         v.vx=clamp(v.vx,-400,400);
       }
     }
-    touch(p,kind);
+    touch(p,kind);s.lastKind=kind;
     if(s.phase!=='play')return;
     launch(v,kind==='lob'?'over':kind==='up'?(pritsch?'set':'bump'):(kind==='over'&&pritsch?'set':kind),p);
   }
@@ -308,6 +362,7 @@ function Volley(cfg,opts){
     var prev=s.srvTeam;
     if(w!==prev){s.srvTeam=w;s.srvIdx[w]=(s.srvIdx[w]+1)%team(w).length;}
     sfx(snd||'point',s.b.x,Math.min(s.b.y,FL-4));s.shake=6;
+    if(s.lastKind==='smash'&&snd==='floor')s.slow=1.1;
   }
   function setOver(){
     var a=s.score[0],b=s.score[1],m=Math.max(a,b);
@@ -322,7 +377,7 @@ function Volley(cfg,opts){
         if(!silent)playKind('win');
         return;
       }
-      s.phase='setover';s.t=2.4;say('Satz an '+(w===0?'Blau':'Rot')+'!',2.4);
+      s.phase='setover';s.t=2.4;say('Satz an '+tname(w)+'!',2.4);
       s.srvTeam=1-w;
     }else{
       setupServe();s.phase='serve';
@@ -361,8 +416,8 @@ function Volley(cfg,opts){
       if(d<bd){bd=d;best=c;}
     });
     if(best!==p){go(homeX(p));return r;}
-    a.et-=dt;if(a.et<=0){a.et=.7;a.e=(Math.random()-.5)*90;}
-    go(clamp(pr.x+a.e,p.team===0?LX:NX+34,p.team===0?NX-34:RX));
+    a.et-=dt;if(a.et<=0){a.et=.7;a.e=(Math.random()-.5)*dif(cfg).err;}
+    go(clamp(pr.x+a.e,p.team===0?LX:NX+50,p.team===0?NX-50:RX));
     var touches=s.lastTeam===p.team?s.cnt:0,key=touches+':'+s.lastTeam+':'+s.cnt;
     if(a.lc!==key){a.lc=key;a.r=Math.random();}
     var kind,single=mates.length===1;
@@ -371,9 +426,9 @@ function Volley(cfg,opts){
     else if(touches===1)kind=a.r<.72?'up':'atk';
     else kind='atk';
     var dx=Math.abs(b.x-p.x);
-    if(pr.t<.5&&p.y>=FL-2&&dx>85&&dx<190&&p.dc<=0&&b.y>FL-170&&s.lastTeam!==p.team&&Math.random()<.03)startDive(p);
+    if(pr.t<.5&&p.y>=FL-2&&dx>85&&dx<190&&p.dc<=0&&b.y>FL-170&&s.lastTeam!==p.team&&Math.random()<dif(cfg).dive)startDive(p);
     if(kind==='up'){
-      if(a.r>.7)p.intent=3;
+      if(a.r>dif(cfg).fast)p.intent=3;
       if(dx<90&&b.y>FL-230&&b.vy>-60)r.hit=true;
     }else{
       if(b.y<FL-150&&dx<90&&p.y>=FL-2&&p.jc<=0&&b.vy>-120){r.jump=true;}
@@ -401,7 +456,7 @@ function Volley(cfg,opts){
       }
       p.dc-=dt;
       if(hs){mx=(hs.b?1:0)-(hs.a?1:0);jump=!!hs.j;}
-      else{var r=aiStep(p,dt);mx=r.mx*.9;jump=r.jump;if(r.hit&&p.buf<=0)p.buf=.14;}
+      else{var r=aiStep(p,dt);mx=r.mx*dif(cfg).sp;jump=r.jump;if(r.hit&&p.buf<=0)p.buf=.14;}
       p.vx=mx*SP;
       var ox=p.x;
       p.x+=p.vx*dt;
@@ -466,7 +521,7 @@ function Volley(cfg,opts){
         if(s.phase==='play'){
           var out=b.x<LX||b.x>RX;
           if(out&&s.lastTeam>=0)point(1-s.lastTeam,'Aus!','point');
-          else point(b.x<NX?1:0,(b.x<NX?'Punkt Rot':'Punkt Blau'),'floor');
+          else point(b.x<NX?1:0,'Punkt '+tname(b.x<NX?1:0),'floor');
           b.vy=-Math.abs(b.vy)*.35;b.vx*=.6;
         }else{b.vy=-Math.abs(b.vy)*.4;b.vx*=.7;if(Math.abs(b.vy)<40)b.vy=0;}
       }
@@ -484,6 +539,7 @@ function Volley(cfg,opts){
       });
     },
     update:function(dt){
+      if(!mirror&&s.slow>0){s.slow-=dt;dt*=.4;}
       s.time+=dt;
       if(s.lbl){s.lbl.l-=dt;s.lbl.y-=dt*30;if(s.lbl.l<=0)s.lbl=null;}
       s.msgT=Math.max(0,s.msgT-dt);s.shake=Math.max(0,s.shake-dt*28);
@@ -580,7 +636,7 @@ function drawBall(b){
   ctx.restore();
 }
 function drawPlayer(p,s,isHuman){
-  var dir=p.dive>0?(p.dd||1):(p.team===0?1:-1),air=p.y<FL-6,col=p.team===0?BLUE:RED,dk=p.team===0?'#1d57b8':'#b4313f';
+  var dir=p.dive>0?(p.dd||1):(p.team===0?1:-1),air=p.y<FL-6,col=tc(p.team).c,dk=tc(p.team).d;
   var skin=SKIN[p.skin%SKIN.length],hair=HAIR[p.skin%HAIR.length];
   var hh=Math.max(0,(FL-p.y)/240);
   ctx.fillStyle='rgba(60,35,10,.28)';ell(p.x,FL+6,26*(1-hh*.5),6*(1-hh*.4));ctx.fill();
@@ -645,14 +701,15 @@ function draw(g,view){
   if(s.lbl){ctx.globalAlpha=Math.min(1,s.lbl.l*2.5);txt(s.lbl.t,s.lbl.x,s.lbl.y,22,s.lbl.c,'center',800);ctx.globalAlpha=1;}
   /* Berührungen */
   if(s.phase==='play'&&s.lastTeam>=0){
-    for(var i=0;i<3;i++){ctx.fillStyle=i<s.cnt?(s.lastTeam===0?BLUE:RED):'rgba(255,255,255,.25)';ctx.beginPath();ctx.arc(NX-14+i*14,NT-34,4.5,0,7);ctx.fill();}
+    for(var i=0;i<3;i++){ctx.fillStyle=i<s.cnt?tc(s.lastTeam).c:'rgba(255,255,255,.25)';ctx.beginPath();ctx.arc(NX-14+i*14,NT-34,4.5,0,7);ctx.fill();}
   }
   /* Anzeigetafel */
   var bx=W/2-190,by=8;
   ctx.fillStyle='rgba(11,18,32,.78)';rrect(bx,by,380,58,12);ctx.fill();
-  ctx.fillStyle=BLUE;rrect(bx,by,8,58,4);ctx.fill();ctx.fillStyle=RED;rrect(bx+372,by,8,58,4);ctx.fill();
+  ctx.fillStyle=tc(0).c;rrect(bx,by,8,58,4);ctx.fill();ctx.fillStyle=tc(1).c;rrect(bx+372,by,8,58,4);ctx.fill();
   txt(String(s.score[0]),bx+68,by+32,46,'#fff');txt(String(s.score[1]),bx+312,by+32,46,'#fff');
-  txt('BLAU',bx+68,by+9,13,'#9cc4ff','center',700);txt('ROT',bx+312,by+9,13,'#ffb0ba','center',700);
+  txt(tname(0).toUpperCase(),bx+68,by+9,13,tc(0).l,'center',700);txt(tname(1).toUpperCase(),bx+312,by+9,13,tc(1).l,'center',700);
+  if(s.slow>0)txt('ZEITLUPE',W/2,112,22,'#ffd34d');
   txt('SATZ '+(s.sets[0]+s.sets[1]+(s.done?0:1)),bx+190,by+16,14,'#ffd34d','center',700);
   txt('bis '+s.target,bx+190,by+33,13,'#9fb0d0','center',600);
   for(var k=0;k<2;k++){
@@ -688,8 +745,17 @@ var MODES={
   t2vs:{k:'5',t:'Duell 2 gegen 2',sub:'Du + Bot gegen Freund + Bot',teams:[[HU(0),BOT],[HU(1),BOT]]},
   watch:{k:'6',t:'Bots zuschauen',sub:'2 gegen 2, nur gucken',teams:[[BOT,BOT],[BOT,BOT]]}
 };
-var CFG={pts:15,sw:1},modeKey='bot1';
-try{var sc0=JSON.parse(localStorage.getItem('vb-cfg')||'null');if(sc0&&sc0.pts>=3&&sc0.pts<=50&&sc0.sw>=1&&sc0.sw<=3)CFG=sc0;}catch(e){}
+var CFG={pts:15,sw:1,diff:1,col:[0,1],n:['','']},modeKey='bot1';
+try{var sc0=JSON.parse(localStorage.getItem('vb-cfg')||'null');
+  if(sc0&&sc0.pts>=3&&sc0.pts<=50&&sc0.sw>=1&&sc0.sw<=3){
+    CFG.pts=sc0.pts;CFG.sw=sc0.sw;
+    if(sc0.diff>=0&&sc0.diff<=2)CFG.diff=sc0.diff;
+    if(Array.isArray(sc0.col)&&COLS[sc0.col[0]]&&COLS[sc0.col[1]]&&sc0.col[0]!==sc0.col[1])CFG.col=[sc0.col[0],sc0.col[1]];
+    if(Array.isArray(sc0.n))CFG.n=[cleanName(sc0.n[0],''),cleanName(sc0.n[1],'')];
+  }}catch(e){}
+var ST={played:0,wins:0,streak:0,best:0};
+try{var st0=JSON.parse(localStorage.getItem('vb-st')||'null');if(st0&&st0.played>=0)ST=st0;}catch(e){}
+function saveSt(){try{localStorage.setItem('vb-st',JSON.stringify(ST));}catch(e){}}
 function saveCfg(){try{localStorage.setItem('vb-cfg',JSON.stringify(CFG));}catch(e){}}
 function cfgText(c){return 'bis '+c.pts+' Punkte, '+(c.sw===1?'1 Satz':'Best of '+(c.sw*2-1));}
 function slotsOf(teams){
@@ -699,10 +765,10 @@ function slotsOf(teams){
 function buildCfg(key,names,silent){
   var def=MODES[key],slots=slotsOf(def.teams);
   var teams=def.teams.map(function(t){return t.map(function(d){
-    var nm=d.h<0?'Bot':(names&&names[d.h])||(slots.length===1?'Du':'Spieler '+(d.h+1));
+    var nm=d.h<0?'Bot':(names&&names[d.h])||CFG.n[d.h]||(slots.length===1?'Du':'Spieler '+(d.h+1));
     return {h:d.h,name:nm};
   });});
-  return {teams:teams,target:CFG.pts,setsToWin:CFG.sw,silent:!!silent};
+  return {teams:teams,target:CFG.pts,setsToWin:CFG.sw,diff:CFG.diff,silent:!!silent};
 }
 
 /* ---------- Zustand und Oberfläche ---------- */
@@ -820,14 +886,17 @@ function menu(){
   game=null;leaveNet();paused=false;resultShown=false;clearHeld();
   var cards=Object.keys(MODES).map(function(k){var m=MODES[k];return '<button type="button" class="mode" data-m="'+k+'"><i>'+m.k+'</i><b>'+esc(m.t)+'</b><span>'+esc(m.sub)+'</span></button>';}).join('');
   var segs=[1,2,3].map(function(k){return '<button type="button" data-l="'+k+'"'+(k===CFG.sw?' class="on"':'')+'>'+(k===1?'1 Satz':'Best of '+(k*2-1))+'</button>';}).join('');
-  show('<p class="eyebrow">Beachvolleyball</p><h2>Volleyball</h2>'+
+  var dsegs=DIFF.map(function(d,i){return '<button type="button" data-d="'+i+'"'+(i===CFG.diff?' class="on"':'')+'>'+d.n+'</button>';}).join('');
+  var stl=ST.played>0?'<p class="muted">Deine Siege: '+ST.wins+' von '+ST.played+' · Serie '+ST.streak+' · Rekord '+ST.best+'</p>':'';
+  show('<p class="eyebrow">Beachvolleyball</p><h2>Volleyball</h2>'+stl+
     '<div class="modes">'+cards+'<button type="button" class="mode online" data-m="online"><i>7</i><b>Online</b><span>1 gegen 1 mit einem Freund</span></button></div>'+
     '<div class="row2"><div class="stepper">Punkte bis <button type="button" id="pm" aria-label="weniger">\u2212</button><b id="ptsv">'+CFG.pts+'</b><button type="button" id="pp" aria-label="mehr">+</button></div><div class="seg" id="seg">'+segs+'</div></div>'+
+    '<div class="row2"><div class="stepper">Bots</div><div class="seg" id="dseg">'+dsegs+'</div><button type="button" class="chip" id="setBtn">Namen &amp; Farben</button></div>'+
     '<div class="row2"><button type="button" class="chip" id="tglTouch">Touch-Tasten: '+(touchOn?'an':'aus')+'</button><button type="button" class="chip" id="editPads">Tasten anordnen</button></div>'+
     '<div class="help"><b>Laufen / Springen</b><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>W</kbd> &nbsp;·&nbsp; Spieler 2: <kbd>J</kbd> <kbd>L</kbd> / <kbd>I</kbd></span>'+
     '<b>Lob / Tauchen</b><span><kbd>Q</kbd> / <kbd>S</kbd> &nbsp;·&nbsp; Spieler 2: <kbd>U</kbd> / <kbd>K</kbd></span>'+
     '<b>SCHLAG</b><span><kbd>E</kbd> &nbsp;·&nbsp; Spieler 2: <kbd>O</kbd></span>'+
-    '<b>So spielst du</b><span>Ball tief: <b style="display:inline">Baggern</b>. Ball hoch: <b style="display:inline">Pritschen</b> (hoch, oder schnell wenn du vom Netz weg hältst). Dabei zum Netz laufen: rüberspielen. In der Luft: Schmettern. Pro Seite max. 3 Berührungen.</span></div>',
+    '<b>So spielst du</b><span>Ball tief: <b style="display:inline">Baggern</b>. Ball hoch: <b style="display:inline">Pritschen</b> (hoch, oder schnell wenn du vom Netz weg hältst). Dabei zum Netz laufen: rüberspielen. In der Luft: Schmettern. Aufschlag: SCHLAG, zum Netz halten = hart, LOB = Flatterball. Pro Seite max. 3 Berührungen.</span></div>',
     [],'menuCard');
   $('ov').querySelectorAll('.mode').forEach(function(b){b.addEventListener('click',function(){
     var m=b.getAttribute('data-m');if(m==='online')onlineMenu();else start(m);
@@ -844,9 +913,28 @@ function menu(){
     el.addEventListener('keydown',function(e){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();bumpPts(x[1]);}});
   });
   $('editPads').addEventListener('click',startEdit);
+  $('setBtn').addEventListener('click',settings);
+  $('dseg').querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){
+    CFG.diff=+b.getAttribute('data-d');saveCfg();$('dseg').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
+  });});
   $('tglTouch').addEventListener('click',function(){touchOn=!touchOn;$('tglTouch').textContent='Touch-Tasten: '+(touchOn?'an':'aus');refreshUi();});
   primaryFn=function(){start(modeKey);};
   refreshUi();
+}
+function settings(){
+  function chips(t){return COLS.map(function(c,i){return '<button type="button" data-t="'+t+'" data-i="'+i+'" aria-label="'+c.n+'" style="background:'+c.c+'"'+(CFG.col[t]===i?' class="on"':'')+'></button>';}).join('');}
+  show('<p class="eyebrow">Einstellungen</p><h2>Namen &amp; Farben</h2>'+
+    '<div class="names2"><label class="field">Name Spieler 1<input id="nm1" maxlength="14" placeholder="Spieler 1" value="'+esc(CFG.n[0])+'"></label>'+
+    '<label class="field">Name Spieler 2<input id="nm2" maxlength="14" placeholder="Spieler 2" value="'+esc(CFG.n[1])+'"></label></div>'+
+    '<div><p class="muted">Trikot links</p><div class="sw" id="sw0">'+chips(0)+'</div></div>'+
+    '<div><p class="muted">Trikot rechts</p><div class="sw" id="sw1">'+chips(1)+'</div></div>',
+    [{label:'Fertig (Enter)',primary:true,fn:function(){CFG.n=[cleanName($('nm1').value,''),cleanName($('nm2').value,'')];saveCfg();menu();}}]);
+  $('ov').querySelectorAll('.sw button').forEach(function(b){b.addEventListener('click',function(){
+    var t=+b.getAttribute('data-t'),i=+b.getAttribute('data-i'),o=1-t;
+    if(CFG.col[o]===i)CFG.col[o]=CFG.col[t];
+    CFG.col[t]=i;saveCfg();
+    [0,1].forEach(function(q){$('sw'+q).querySelectorAll('button').forEach(function(x){x.classList.toggle('on',+x.getAttribute('data-i')===CFG.col[q]);});});
+  });});
 }
 function start(key){
   modeKey=key;
@@ -861,17 +949,26 @@ function pause(){
   paused=true;clearHeld();
   show('<p class="eyebrow">Pause</p><h2>Kurz durchatmen</h2>',[{label:'Weiter (Leertaste)',primary:true,fn:pause},{label:'Menü',fn:menu}]);
 }
+function recordResult(w){
+  var slot=net?net.me:((modeKey==='duo'||modeKey==='watch')?-1:0),mine=-1;
+  if(slot<0)return '';
+  game.cfg.teams.forEach(function(t,ti){t.forEach(function(d){if(d.h===slot)mine=ti;});});
+  if(mine<0)return '';
+  ST.played++;if(w===mine){ST.wins++;ST.streak++;ST.best=Math.max(ST.best,ST.streak);}else ST.streak=0;
+  saveSt();
+  return '<p class="muted">Deine Siege: '+ST.wins+' von '+ST.played+' · Serie '+ST.streak+' · Rekord '+ST.best+'</p>';
+}
 function finishMatch(){
-  var r=game.s.result,w=r.winner,cfg=game.cfg;
+  var r=game.s.result,w=r.winner,cfg=game.cfg,stt=recordResult(w);
   var tn=game.s.tn;
-  var rows=[0,1].map(function(i){return '<div class="res'+(i===w?' win':'')+'"><span class="dot" style="background:'+(i?RED:BLUE)+'"></span><span class="who">'+esc(tn[i])+'</span><b>'+r.sets[i]+'</b></div>';}).join('');
+  var rows=[0,1].map(function(i){return '<div class="res'+(i===w?' win':'')+'"><span class="dot" style="background:'+tc(i).c+'"></span><span class="who">'+esc(tn[i])+'</span><b>'+r.sets[i]+'</b></div>';}).join('');
   var hist='<div class="hist">'+r.hist.map(function(h,i){return '<span>Satz '+(i+1)+'</span><span>'+h[0]+' : '+h[1]+'</span>';}).join('')+'</div>';
-  var title=(w===0?'Blau':'Rot')+' gewinnt';
+  var title=tname(w)+' gewinnt';
   var btns;
   if(net&&net.role==='g')btns=[{label:'Menü',fn:menu}];
   else if(net)btns=[{label:'Nochmal (Leertaste)',primary:true,fn:function(){game=Volley(onlineCfg());resultShown=false;hide();}},{label:'Menü',fn:menu}];
   else btns=[{label:'Nochmal (Leertaste)',primary:true,fn:function(){start(modeKey);}},{label:'Menü',fn:menu}];
-  show('<p class="eyebrow">Spielende</p><h2>'+title+'</h2>'+rows+hist+(net&&net.role==='g'?'<p class="muted">Der Host kann eine neue Runde starten.</p>':''),btns);
+  show('<p class="eyebrow">Spielende</p><h2>'+title+'</h2>'+rows+hist+stt+(net&&net.role==='g'?'<p class="muted">Der Host kann eine neue Runde starten.</p>':''),btns);
 }
 
 /* ---------- Online (1 gegen 1) ---------- */
@@ -918,9 +1015,11 @@ function getRoom(){
   try{if(window.claude&&window.claude.use)return window.claude.use('room').then(function(R){return R||standaloneRoom();});}catch(e){}
   return Promise.resolve(standaloneRoom());
 }
-function leaveNet(){if(net){try{net.room.leave();}catch(e){}net=null;}}
+function leaveNet(){if(net){try{net.room.leave();}catch(e){}net=null;}colOv=null;}
 function onlineCfg(){
-  return {teams:[[{h:0,name:net.names[0]}],[{h:1,name:net.names[1]}]],target:net.pts||CFG.pts,setsToWin:net.sw||CFG.sw};
+  var B2={h:-1,name:'Bot'},t0=[{h:0,name:net.names[0]}],t1=[{h:1,name:net.names[1]}];
+  if(net.v2){t0.push(B2);t1.push({h:-1,name:'Bot'});}
+  return {teams:[t0,t1],target:net.pts||CFG.pts,setsToWin:net.sw||CFG.sw,diff:net.diff==null?CFG.diff:net.diff};
 }
 function onlineFail(msg){
   leaveNet();game=null;
@@ -930,14 +1029,14 @@ function onlineFail(msg){
 function onlineMenu(){
   game=null;leaveNet();refreshUi();
   show('<p class="eyebrow">Online · zwei Geräte</p><h2>Online spielen</h2>'+
-    '<p>Einer erstellt einen Raum und sagt dem anderen den Code. Der andere gibt den Code ein und tritt bei. Wer den Raum erstellt, spielt links (Blau).</p>'+
+    '<p>Einer erstellt einen Raum und sagt dem anderen den Code. Der andere gibt den Code ein und tritt bei. Wer den Raum erstellt, spielt links.</p>'+
     '<label class="field">Dein Name<input id="inme" maxlength="14" value="'+esc(myName)+'"></label>'+
     '<label class="field">Code des Raums (zum Beitreten)<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="z. B. K7M2"></label>'+
-    '<p class="muted">Beide Geräte brauchen Internet. Online gibt es nur 1 gegen 1. Spiel: '+esc(cfgText(CFG))+' (wie im Menü gewählt).</p>',
-    [{label:'Raum erstellen (Leertaste)',primary:true,fn:createRoom},{label:'Beitreten',fn:joinRoom},{label:'Zurück',fn:menu}]);
+    '<p class="muted">Beide Geräte brauchen Internet. Bei 2 gegen 2 hat jeder einen Bot als Partner. Spiel: '+esc(cfgText(CFG))+' (wie im Menü gewählt).</p>',
+    [{label:'Raum 1 gegen 1 (Leertaste)',primary:true,fn:function(){createRoom(false);}},{label:'Raum 2 gegen 2',fn:function(){createRoom(true);}},{label:'Beitreten',fn:joinRoom},{label:'Zurück',fn:menu}]);
 }
 function readMyName(){var e=$('inme');if(e)myName=cleanName(e.value,'Spieler');return myName;}
-function createRoom(){
+function createRoom(v2){
   readMyName();var nm=myName;
   show('<p class="eyebrow">Online</p><h2>Verbinde …</h2>',[{label:'Abbrechen',fn:menu}]);
   getRoom().then(function(R){
@@ -945,7 +1044,7 @@ function createRoom(){
     var code=genCode();
     return R.join('vb-'+code,'h').then(function(room){
       net={role:'h',room:room,code:code,me:0,partner:null,seenAc:0,seenLc:0,seenDc:0,lost:0,lastSt:null,lastInp:'',ac:0,lc:0,dc:0,waitT:0,sendT:0,names:[nm,'Spieler 2']};
-      net.pts=CFG.pts;net.sw=CFG.sw;room.presence({role:'h',nm:nm,pts:CFG.pts,sw:CFG.sw,g:null}).catch(function(){});
+      net.pts=CFG.pts;net.sw=CFG.sw;net.v2=!!v2;net.diff=CFG.diff;room.presence({role:'h',nm:nm,pts:CFG.pts,sw:CFG.sw,v2:v2?1:0,df:CFG.diff,col:CFG.col,g:null}).catch(function(){});
       show('<p class="eyebrow">Online · Host</p><h2>Raum erstellt</h2><div class="code">'+esc(code.toUpperCase())+'</div>'+
         '<p>Sag deinem Freund diesen Code. Er öffnet dieselbe Seite oder App, tippt auf „Online“ und gibt den Code ein. Sobald er drin ist, geht es los.</p>',
         [{label:'Abbrechen',fn:menu}]);
@@ -1012,7 +1111,7 @@ function netTick(dt){
     if(!game){
       if(!mine)return;
       if(pr.g===mine.peer){
-        net.names[0]=cleanName(pr.nm,'Spieler 1');net.pts=clamp(+pr.pts||15,3,50);net.sw=clamp(+pr.sw||1,1,3);
+        net.names[0]=cleanName(pr.nm,'Spieler 1');net.pts=clamp(+pr.pts||15,3,50);net.sw=clamp(+pr.sw||1,1,3);net.v2=!!pr.v2;net.diff=clamp(+pr.df||0,0,2);if(Array.isArray(pr.col)&&COLS[pr.col[0]]&&COLS[pr.col[1]])colOv=[pr.col[0],pr.col[1]];
         game=Volley(onlineCfg(),{mirror:true});resultShown=false;clearHeld();hide();buildPads();refreshUi();
       }else if(pr.g){onlineFail('Dieser Raum ist schon voll.');}
       else{net.waitT+=dt;if(net.waitT>8)onlineFail('Der Host antwortet nicht. Prüfe den Code.');}
@@ -1033,6 +1132,7 @@ function clearHeld(){held[0]={};held[1]={};document.querySelectorAll('.tb.on').f
 window.addEventListener('blur',function(){if(!net)clearHeld();else{held[net.me]={};netSendInp();}});
 function input(slot,k,down){
   if(net)slot=net.me;
+  if(down)ensureAC();
   if(PRESS[k]){
     if(!down)return;
     if(net&&net.role==='g'){net[k==='hit'?'ac':k==='lob'?'lc':'dc']++;netSendInp();}
@@ -1052,7 +1152,7 @@ window.addEventListener('keydown',function(e){
   if(e.repeat)return;
   if(e.code==='Space'||e.code==='Enter'){if(primaryFn)primaryFn();return;}
   if(e.code==='Escape'||e.code==='KeyP'){if(game&&!net)pause();else if(!game)menu();return;}
-  if(e.code==='KeyM'){muted=!muted;refreshUi();return;}
+  if(e.code==='KeyM'){setMuted(!muted);refreshUi();return;}
   if(!game){
     var dm=/^Digit([1-7])$/.exec(e.code);
     if(dm&&!$('ov').hidden&&$('ov').querySelector('.modes')){
@@ -1068,7 +1168,7 @@ window.addEventListener('keyup',function(e){
 },true);
 document.addEventListener('visibilitychange',function(){if(document.hidden){if(game&&!net&&!paused&&!game.done)pause();else clearHeld();}});
 $('bpause').addEventListener('click',pause);
-$('bsnd').addEventListener('click',function(){muted=!muted;refreshUi();});
+$('bsnd').addEventListener('click',function(){setMuted(!muted);refreshUi();});
 
 /* ---------- Schleife ---------- */
 function newDemo(){demo=Volley(buildCfg('watch',null,true));demo.s.target=5;}
