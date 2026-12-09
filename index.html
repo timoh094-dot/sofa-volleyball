@@ -40,7 +40,7 @@ body.touch.playing #pads{display:flex}
 body.two .tb{--s:clamp(46px,min(10vw,18vh),84px)}
 body.two .grp.ac{display:flex}
 body.two #pads{flex-direction:column;gap:6px}
-@media (orientation:portrait){body.two .pad{flex-wrap:wrap;justify-content:center;gap:6px}body.two .grp.ac{order:-1;width:100%;justify-content:center;gap:6px}body.two .tb{--s:clamp(44px,calc((100vw - 56px)/5),88px)}body.two .tb{font-size:calc(var(--s)*.14)}}
+@media (orientation:portrait){body.two .pad{flex-wrap:wrap;justify-content:center;gap:6px}body.two .grp.ac{order:-1;width:100%;justify-content:center;gap:6px}body.two .tb{--s:clamp(44px,calc((100vw - 56px)/4),92px)}body.two .tb{font-size:calc(var(--s)*.14)}}
 body.two .pad{flex:0 0 auto;width:100%}
 @media (orientation:portrait){#stage{align-items:flex-start}#rot{display:block}}
 #rot{display:none;position:absolute;left:0;right:0;bottom:6px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
@@ -57,7 +57,7 @@ body.playing #rot{display:none!important}
   #pads{position:absolute;left:0;right:0;bottom:0;min-height:0;pointer-events:none;padding-bottom:max(6px,env(safe-area-inset-bottom,0px))}
   .grp.ac{display:flex}
   .tb{pointer-events:auto;--s:clamp(52px,19vh,86px)}
-  body.two .tb{--s:clamp(40px,min(15vh,calc((50vw - 62px)/7)),76px)}
+  body.two .tb{--s:clamp(40px,min(15vh,calc((50vw - 62px)/6)),76px)}
 }
 .nav{display:flex;flex-direction:column;gap:10px}
 .navbtn{font:inherit;color:var(--text);text-align:left;background:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;display:flex;align-items:center;gap:12px;min-width:0}
@@ -999,7 +999,7 @@ function buildPads(over){
     var pad=document.createElement('div');pad.className='pad s'+sl;
     var mv=document.createElement('div');mv.className='grp';
     var ac=document.createElement('div');ac.className='grp ac';
-    var defs=[['a','◀',mv,''],['b','▶',mv,''],['dive','TAUCHEN',ac,''],['bag','BAGGERN',ac,''],['pri','PRITSCHEN',ac,''],['j','SPRUNG',ac,''],['hit','SCHLAG',ac,'hit']];
+    var defs=[['a','◀',mv,''],['b','▶',mv,''],['dive','TAUCHEN',ac,''],['dig','ANNAHME',ac,''],['j','SPRUNG',ac,''],['hit','SCHLAG',ac,'hit']];
     defs.forEach(function(d){
       var b=document.createElement('button');b.type='button';b.className='tb '+d[3];b.setAttribute('data-k',d[0]);b.textContent=d[1];b.setAttribute('aria-label',d[1]);
       function dn(e){e.preventDefault();if(editing){startDrag(b,d[0],e);return;}try{b.setPointerCapture(e.pointerId);}catch(x){}b.classList.add('on');input(sl,d[0],true);}
@@ -1013,8 +1013,8 @@ function buildPads(over){
   setTimeout(function(){fit();applyLayout();},0);
 }
 /* Eigene Tastenanordnung (nur 1 Spieler pro Gerät), getrennt für Quer und Hochkant */
-var LAY={on:false,sc:1,pos:{L:{},P:{}}},editing=false,LKEYS=['a','b','dive','bag','pri','j','hit'];
-try{var lv=JSON.parse(localStorage.getItem('vb-lay')||'null');if(lv&&lv.pos&&lv.pos.L&&lv.pos.P&&(!lv.pos.L.hit||lv.pos.L.pri))LAY=lv;}catch(e){}
+var LAY={on:false,sc:1,pos:{L:{},P:{}}},editing=false,LKEYS=['a','b','dive','dig','j','hit'];
+try{var lv=JSON.parse(localStorage.getItem('vb-lay')||'null');if(lv&&lv.pos&&lv.pos.L&&lv.pos.P&&(!lv.pos.L.hit||lv.pos.L.dig))LAY=lv;}catch(e){}
 function orient(){return window.innerWidth>window.innerHeight?'L':'P';}
 function saveLay(){try{localStorage.setItem('vb-lay',JSON.stringify(LAY));}catch(e){}}
 function customActive(){var p=LAY.pos[orient()];return !!(LAY.on&&p&&LKEYS.every(function(k){return p[k];}));}
@@ -1132,8 +1132,8 @@ function gameSettings(){
 function controlsSettings(){
   screen('Einstellungen','Steuerung','<div class="setrow"><div><b>Touch-Tasten</b><span class="muted">Tasten auf dem Bildschirm für Handy und Tablet.</span></div><button type="button" class="chip" id="tglTouch">'+(touchOn?'An':'Aus')+'</button></div>'+
     '<div class="setrow"><div><b>Tasten anordnen</b><span class="muted">Knöpfe verschieben und die Größe ändern (ein Spieler am Handy).</span></div><button type="button" class="chip" id="editPads">Anordnen</button></div>'+
-    '<div class="help"><b>Spieler 1</b><span><kbd>A</kbd> <kbd>D</kbd> laufen · <kbd>W</kbd> Sprung · <kbd>E</kbd> Schlag · <kbd>Q</kbd> Baggern · <kbd>R</kbd> Pritschen (beim Aufschlag beide Flatter) · <kbd>S</kbd> Tauchen</span>'+
-    '<b>Spieler 2</b><span><kbd>J</kbd> <kbd>L</kbd> laufen · <kbd>I</kbd> Sprung · <kbd>O</kbd> Schlag · <kbd>U</kbd> Baggern · <kbd>P</kbd> Pritschen · <kbd>K</kbd> Tauchen</span>'+
+    '<div class="help"><b>Spieler 1</b><span><kbd>A</kbd> <kbd>D</kbd> laufen · <kbd>W</kbd> Sprung · <kbd>E</kbd> Schlag · <kbd>Q</kbd> oder <kbd>R</kbd> Annahme (beim Aufschlag Flatter) · <kbd>S</kbd> Tauchen</span>'+
+    '<b>Spieler 2</b><span><kbd>J</kbd> <kbd>L</kbd> laufen · <kbd>I</kbd> Sprung · <kbd>O</kbd> Schlag · <kbd>U</kbd> oder <kbd>P</kbd> Annahme (beim Aufschlag Flatter) · <kbd>K</kbd> Tauchen</span>'+
     '<b>Sonst</b><span><kbd>Leertaste</kbd> weiter · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton</span></div>',settingsMenu);
   $('tglTouch').addEventListener('click',function(){touchOn=!touchOn;$('tglTouch').textContent=touchOn?'An':'Aus';refreshUi();});
   $('editPads').addEventListener('click',startEdit);
@@ -1141,11 +1141,10 @@ function controlsSettings(){
 function howto(){
   screen('Anleitung','So spielst du','<div class="help">'+
     '<b>Ziel</b><span>Der Ball muss auf der Seite des Gegners den Boden berühren. Pro Seite sind höchstens 3 Berührungen erlaubt, bei 2 gegen 2 nie zweimal derselbe Spieler hintereinander.</span>'+
-    '<b>Baggern</b><span>BAGGERN-Knopf: für tiefe Bälle (unter der Brust). Der Ball geht hoch zum Mitspieler.</span>'+
-    '<b>Pritschen</b><span>PRITSCHEN-Knopf: für hohe Bälle (über der Brust). Hoch zum Mitspieler, schnell wenn du vom Netz weg hältst, weich übers Netz wenn du zum Netz hältst.</span>'+
+    '<b>Annahme</b><span>ANNAHME-Knopf: tiefer Ball (unter der Brust) wird gebaggert, hoher Ball gepritscht. Hoch zum Mitspieler, schnell wenn du vom Netz weg hältst, weich übers Netz wenn du zum Netz hältst.</span>'+
     '<b>Schlag</b><span>SCHLAG-Knopf: hart rüber. In der Luft (nach SPRUNG) ist es ein Schmetterball.</span>'+
     '<b>Tauchen</b><span>TAUCHEN: flach nach vorn, rettet tiefe Bälle.</span>'+
-    '<b>Aufschlag</b><span>SCHLAG: normal. FLATTER-Knopf: Flatteraufschlag. Erst SPRUNG, dann in der Luft SCHLAG: Schmetteraufschlag (sehr hart). In der Luft FLATTER: Sprung-Flatter.</span>'+
+    '<b>Aufschlag</b><span>SCHLAG: normal. ANNAHME-Knopf (heißt dann FLATTER): Flatteraufschlag. Erst SPRUNG, dann in der Luft SCHLAG: Schmetteraufschlag (sehr hart). In der Luft FLATTER: Sprung-Flatter.</span>'+
     '<b>Fehler</b><span>Netzberührung, 4 Berührungen, Doppelberührung oder Ball ins Aus.</span></div>',menu);
 }
 function settings(){
@@ -1207,6 +1206,7 @@ function peerRoom(name,role){
     var mine={},theirs=null,conn=null,done=false;
     var peer=role==='h'?new P('sofa-'+name):new P();
     var room={
+      p2p:true,
       presence:function(patch){
         var n={};Object.keys(mine).forEach(function(k){n[k]=mine[k];});
         Object.keys(patch).forEach(function(k){if(patch[k]===null)delete n[k];else n[k]=patch[k];});
@@ -1334,7 +1334,7 @@ function netTick(dt){
     if(typeof pr.pc==='number'&&pr.pc!==net.seenPc){net.seenPc=pr.pc;if(game&&!game.done)game.press(1,'pri',true);}
     if(typeof pr.dc==='number'&&pr.dc!==net.seenDc){net.seenDc=pr.dc;if(game&&!game.done)game.press(1,'dive',true);}
     net.sendT-=dt;
-    if(game&&net.sendT<=0){net.sendT=.083;net.sn=(net.sn||0)+1;net.room.presence({st:game.pack(),sn:net.sn,pe:net.echo||0}).catch(function(){});}
+    if(game&&net.sendT<=0){net.sendT=net.room.p2p?.05:.083;net.sn=(net.sn||0)+1;net.room.presence({st:game.pack(),sn:net.sn,pe:net.echo||0}).catch(function(){});}
   }else{
     var host=null,mine=null;
     for(i=0;i<peers.length;i++){p=peers[i];if(p.sameTab)mine=p;else if(!p.isMe&&p.presence&&p.presence.role==='h')host=p;}
@@ -1366,7 +1366,7 @@ function netTick(dt){
 /* ---------- Eingabe ---------- */
 /* Spieler 1: A D laufen, W springen, E Schlag. Spieler 2: J L, I, O. Online zählen beide Belegungen für den eigenen Spieler. */
 var PRESS={hit:1,lob:1,dive:1,dig:1,bag:1,pri:1};
-var KEYMAP={KeyA:[0,'a'],KeyD:[0,'b'],KeyW:[0,'j'],KeyE:[0,'hit'],KeyR:[0,'pri'],KeyP:[1,'pri'],KeyQ:[0,'bag'],KeyS:[0,'dive'],KeyU:[1,'bag'],KeyK:[1,'dive'],KeyJ:[1,'a'],KeyL:[1,'b'],KeyI:[1,'j'],KeyO:[1,'hit']};
+var KEYMAP={KeyA:[0,'a'],KeyD:[0,'b'],KeyW:[0,'j'],KeyE:[0,'hit'],KeyR:[0,'dig'],KeyP:[1,'dig'],KeyQ:[0,'dig'],KeyS:[0,'dive'],KeyU:[1,'dig'],KeyK:[1,'dive'],KeyJ:[1,'a'],KeyL:[1,'b'],KeyI:[1,'j'],KeyO:[1,'hit']};
 function clearHeld(){held[0]={};held[1]={};document.querySelectorAll('.tb.on').forEach(function(b){b.classList.remove('on');});}
 window.addEventListener('blur',function(){if(!net)clearHeld();else{held[net.me]={};netSendInp();}});
 function input(slot,k,down){
@@ -1419,8 +1419,8 @@ function padLabels(){
     var flag=srv?'1':'0';
     if(pad.getAttribute('data-sv')===flag)return;
     pad.setAttribute('data-sv',flag);
-    var L=srv?{hit:'AUFSCHLAG',dive:'TAUCHEN',bag:'FLATTER',pri:'FLATTER'}:{hit:'SCHLAG',dive:'TAUCHEN',bag:'BAGGERN',pri:'PRITSCHEN'};
-    pad.querySelectorAll('.tb').forEach(function(b){var k=b.getAttribute('data-k');if(L[k])b.textContent=L[k];if(k==='bag'){b.style.visibility=srv?'hidden':'';b.style.pointerEvents=srv?'none':'';}});
+    var L=srv?{hit:'AUFSCHLAG',dive:'TAUCHEN',dig:'FLATTER'}:{hit:'SCHLAG',dive:'TAUCHEN',dig:'ANNAHME'};
+    pad.querySelectorAll('.tb').forEach(function(b){var k=b.getAttribute('data-k');if(L[k])b.textContent=L[k];});
   });
 }
 function newDemo(){demo=Volley(buildCfg('watch',null,true));demo.s.target=5;}
