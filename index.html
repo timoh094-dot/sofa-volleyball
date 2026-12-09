@@ -362,9 +362,9 @@ function Volley(cfg,opts){
     var back=hs?(dir>0?!!hs.a:!!hs.b):p.intent===3;
     var low=dv||b.y>p.y-62;if(want==='bag')low=true;else if(want==='pri'&&!dv)low=false;
     var ex=p.human>=0,dig=want==='dig'||want==='bag'||want==='pri',atk=ex&&!dig&&!dv&&!lob;
-    var kind=lob?'lob':(ex&&dig)?((toward&&!air&&!low)?'over':'up'):atk?(air?'smash':'over'):air?'smash':(toward&&!dv?'over':'up'),v=null,pritsch=!air&&!low&&!atk,fast=pritsch&&back&&kind==='up';
+    var kind=lob?'lob':(ex&&dig)?((air||(toward&&!low))?'over':'up'):atk?(air?'smash':'over'):air?'smash':(toward&&!dv?'over':'up'),v=null,push=atk&&!air,tip=ex&&dig&&air,pritsch=!air&&!low&&!atk,fast=pritsch&&back&&kind==='up';
     p.pose=(air&&!(ex&&dig))?'smash':(low?'bagger':'pritsch');
-    var lt0=0;var lt=lob?'KURZER BALL':dv?'TAUCHEN!':air?'SCHMETTERN':(atk&&!air)?'SCHLAG!':(low?'BAGGERN':(kind==='up'?(fast?'PRITSCHEN SCHNELL':'PRITSCHEN HOCH'):'PRITSCHEN'));
+    var lt0=0;var lt=lob?'KURZER BALL':dv?'TAUCHEN!':tip?'ABLEGEN':air?'SCHMETTERN':(atk&&!air)?'SCHLAG!':(low?'BAGGERN':(kind==='up'?(fast?'PRITSCHEN SCHNELL':'PRITSCHEN HOCH'):'PRITSCHEN'));
     s.lbl={t:lt,x:p.x,y:p.y-150,l:.9,c:tc(p.team).l};
     p.sw=.3;
     if(kind==='lob'){
@@ -375,7 +375,13 @@ function Volley(cfg,opts){
       for(var i=0;i<ts.length;i++){v=aimFlat(b.x,b.y,tx,FL-8,ts[i]);if(clears(b.x,b.y,v))break;v=null;}
       if(!v){v=overShot(p,true);kind='over';}
     }else if(kind==='over'){
-      if(pritsch){
+      if(tip){
+        var tt=pickTarget(p.team,18,80,10),ayt=Math.min(b.y-30,220);
+        for(var u=0;u<7;u++){v=aimApex(b.x,b.y,tt,FL-10,ayt);if(clears(b.x,b.y,v,24))break;ayt-=22;}
+      }else if(push){
+        var tp=pickTarget(p.team,110,330,12),ayp=Math.min(b.y-80,210);
+        for(var w2=0;w2<7;w2++){v=aimApex(b.x,b.y,tp,FL-10,ayp);if(clears(b.x,b.y,v,26))break;ayp-=24;}
+      }else if(pritsch){
         var tx3=pickTarget(p.team,60,230),ay3=Math.min(b.y-110,190);
         for(var j=0;j<6;j++){v=aimApex(b.x,b.y,tx3,FL-10,ay3);if(clears(b.x,b.y,v))break;ay3-=25;}
       }else v=overShot(p,true);
@@ -389,7 +395,7 @@ function Volley(cfg,opts){
         else{v=aimApex(b.x,b.y,tx2,FL-115,Math.max(125,Math.min(b.y-170,190)));v.vx=clamp(v.vx,-520,520);}
       }else{
         tx2+=(Math.random()-.5)*(m?90:60)*(p.human>=0?1:.7);
-        v=aimApex(b.x,b.y,tx2,FL-105,Math.max(135,Math.min(b.y-200,205)));
+        v=aimApex(b.x,b.y,tx2,FL-105,110);
         v.vx=clamp(v.vx,-400,400);
       }
     }
