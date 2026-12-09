@@ -286,7 +286,7 @@ function Volley(cfg,opts){
   }
   function launch(v,kind,p){
     var b=s.b,sp=Math.sqrt(v.vx*v.vx+v.vy*v.vy);
-    var cap=kind==='smash'?1350:980;
+    var cap=kind==='smash'?1200:980;
     if(sp>cap){v.vx*=cap/sp;v.vy*=cap/sp;}
     b.vx=v.vx;b.vy=v.vy;b.held=false;b.flt=false;s.hitT=s.time;s.hx=b.x;s.hy=b.y;s.hk=kind;
     sfx(kind,b.x,b.y);
@@ -325,7 +325,7 @@ function Volley(cfg,opts){
     var tx=(type==='smash'?pickTarget(p.team,200,400):pickTarget(p.team,150,380)),lt='AUFSCHLAG',snd='serve';
     if(type==='smash'){
       b.y=Math.max(60,Math.min(b.y,p.y-185));b.x=p.x+(p.team===0?1:-1)*22;
-      ts=[.5,.54,.58,.62,.66,.72,.8,.9,1.0,1.1];
+      ts=[.56,.6,.64,.68,.72,.78,.85,.95,1.05,1.15];
       for(i=0;i<ts.length;i++){v=aimFlat(b.x,b.y,tx,FL-10,ts[i]);if(clears(b.x,b.y,v,8))break;v=null;}
       if(v){lt='SCHMETTERAUFSCHLAG';snd='smash';p.pose='smash';}
     }
@@ -1267,6 +1267,7 @@ function onlineMenu(){
     '<p>Einer erstellt einen Raum und sagt dem anderen den Code. Der andere gibt den Code ein und tritt bei. Wer den Raum erstellt, spielt links.</p>'+
     '<label class="field">Dein Name<input id="inme" maxlength="14" value="'+esc(myName)+'"></label>'+
     '<label class="field">Code des Raums (zum Beitreten)<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="z. B. K7M2"></label>'+
+    (window.claude&&window.claude.use?'<p class="muted"><b>Tipp:</b> Hier läuft die Verbindung über einen Server und ist langsamer. Für flüssiges Online-Spiel (direkte Verbindung, im selben WLAN besonders schnell) öffnet beide diese Seite: <a href="https://timoh094-dot.github.io/sofa-volleyball/" target="_blank" rel="noopener">timoh094-dot.github.io/sofa-volleyball</a></p>':'')+
     '<p class="muted">Beide Geräte brauchen Internet. Bei 2 gegen 2 hat jeder einen Bot als Partner. Spiel: '+esc(cfgText(CFG))+' (wie im Menü gewählt).</p>',
     [{label:'Raum 1 gegen 1 (Leertaste)',primary:true,fn:function(){createRoom(false);}},{label:'Raum 2 gegen 2',fn:function(){createRoom(true);}},{label:'Beitreten',fn:joinRoom},{label:'Zurück',fn:menu}]);
 }
