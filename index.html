@@ -1096,7 +1096,7 @@ function menu(){
     navBtn(1,'Spielen','Gegen Bots, zu zweit oder 2 gegen 2')+
     navBtn(2,'Online','Mit einem Freund auf zwei Geräten')+
     navBtn(3,'Einstellungen','Punkte, Bots, Steuerung, Namen, Ton')+
-    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div>',null,playMenu);
+    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 21</p>',null,playMenu);
   wireNav([playMenu,onlineMenu,settingsMenu,howto]);
   refreshUi();
 }
@@ -1211,9 +1211,11 @@ function peerRoom(name,role){
   return new Promise(function(res,rej){
     var P=window.Peer,me=role==='h'?'h':'g',other=role==='h'?'g':'h';
     var mine={},theirs=null,conn=null,done=false;
-    var peer=role==='h'?new P('sofa-'+name):new P();
+    var ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};
+    var peer=role==='h'?new P('sofa-'+name,ICE):new P(undefined,ICE);
     var room={
       p2p:true,
+      info:function(cb){try{conn.peerConnection.getStats().then(function(st){var t='';st.forEach(function(r){if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded'){var l=st.get(r.localCandidateId),m=st.get(r.remoteCandidateId);t=(l&&l.candidateType||'?')+'/'+(m&&m.candidateType||'?');}});cb(t);}).catch(function(){cb('');});}catch(e){cb('');}},
       presence:function(patch){
         var n={};Object.keys(mine).forEach(function(k){n[k]=mine[k];});
         Object.keys(patch).forEach(function(k){if(patch[k]===null)delete n[k];else n[k]=patch[k];});
@@ -1315,8 +1317,20 @@ function netSendInp(){
 }
 function netq(){
   var c=$('netq');if(!c)return;
-  var bad=!!(net&&net.role==='g'&&game&&game.since&&game.since()>1.5);
-  if(c.hidden===bad)c.hidden=!bad;
+  if(!net||!game){if(!c.hidden)c.hidden=true;return;}
+  var stale=net.role==='g'&&game.since&&game.since()>1.5;
+  var now=performance.now();
+  if(!net.infoT||now-net.infoT>2500){net.infoT=now;if(net.room.info)net.room.info(function(t){net.ct=t;});}
+  var tx;
+  if(stale)tx='Verbindung schwach…';
+  else{
+    var ms=net.role==='g'&&net.owd?Math.round(net.owd*2000):0;
+    var ty=!net.room.p2p?'Server':!net.ct?'…':(net.ct.indexOf('relay')>=0?'Relay (langsam)':net.ct==='host/host'?'direkt im WLAN':'direkt');
+    tx=(ms?'Ping '+ms+' ms · ':'')+ty;
+  }
+  if(c.textContent!==tx)c.textContent=tx;
+  c.style.color=stale||(net.ct&&net.ct.indexOf('relay')>=0)?'#ffb4a8':'';
+  if(c.hidden)c.hidden=false;
 }
 function netTick(dt){
   if(!net)return;
