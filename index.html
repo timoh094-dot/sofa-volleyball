@@ -1233,7 +1233,7 @@ function peerRoom(name,role){
       peer.on('open',function(){done=true;res(room);});
       peer.on('connection',function(c){if(conn&&conn.open){c.close();return;}wire(c);});
     }else{
-      peer.on('open',function(){done=true;wire(peer.connect('sofa-'+name,{reliable:true}));res(room);});
+      peer.on('open',function(){done=true;wire(peer.connect('sofa-'+name,{reliable:false,serialization:'json'}));res(room);});
     }
     setTimeout(function(){if(!done){done=true;rej(new Error('timeout'));}},12000);
   });
@@ -1331,7 +1331,7 @@ function netTick(dt){
     if(typeof pr.lc==='number'&&pr.lc!==net.seenLc){net.seenLc=pr.lc;if(game&&!game.done)game.press(1,'lob',true);}
     if(typeof pr.dc==='number'&&pr.dc!==net.seenDc){net.seenDc=pr.dc;if(game&&!game.done)game.press(1,'dive',true);}
     net.sendT-=dt;
-    if(game&&net.sendT<=0){net.sendT=.083;net.room.presence({st:game.pack()}).catch(function(){});}
+    if(game&&net.sendT<=0){net.sendT=.083;net.sn=(net.sn||0)+1;net.room.presence({st:game.pack(),sn:net.sn}).catch(function(){});}
   }else{
     var host=null,mine=null;
     for(i=0;i<peers.length;i++){p=peers[i];if(p.sameTab)mine=p;else if(!p.isMe&&p.presence&&p.presence.role==='h')host=p;}
@@ -1350,8 +1350,8 @@ function netTick(dt){
       else{net.waitT+=dt;if(net.waitT>8)onlineFail('Der Host antwortet nicht. Prüfe den Code.');}
       return;
     }
-    if(pr.st&&pr.st!==net.lastSt){
-      net.lastSt=pr.st;var was=game.done;game.apply(pr.st);
+    if(pr.st&&pr.st!==net.lastSt&&(typeof pr.sn!=='number'||!net.lastSn||pr.sn>net.lastSn||pr.sn<net.lastSn-300)){
+      net.lastSt=pr.st;net.lastSn=pr.sn||0;var was=game.done;game.apply(pr.st);
       if(was&&!game.done){resultShown=false;hide();}
     }
   }
