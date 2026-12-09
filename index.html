@@ -32,7 +32,7 @@ body.touch.playing #pads{display:flex}
 .grp{display:flex;gap:10px;align-items:flex-end}
 .grp.ac{display:grid;grid-template-columns:repeat(2,auto);gap:10px}
 .tb{--s:clamp(60px,min(22vw,15vh),104px);width:calc(var(--s)*var(--sc,1));height:calc(var(--s)*var(--sc,1));border-radius:50%;border:3px solid var(--c);
-  background:rgba(20,31,54,.78);color:var(--text);font:800 calc(var(--s)*var(--sc,1)*.15)/1 var(--display);letter-spacing:0;
+  background:rgba(20,31,54,.78);color:var(--text);font:800 calc(var(--s)*var(--sc,1)*.135)/1 var(--display);letter-spacing:0;
   touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;text-align:center}
 .tb.on{background:var(--c);color:#06101f}
 .tb.hit{background:rgba(255,211,77,.18);border-color:var(--gold)}
@@ -40,7 +40,7 @@ body.touch.playing #pads{display:flex}
 body.two .tb{--s:clamp(46px,min(10vw,18vh),84px)}
 body.two .grp.ac{display:flex}
 body.two #pads{flex-direction:column;gap:6px}
-@media (orientation:portrait){body.two .pad{flex-wrap:wrap;justify-content:center;gap:6px}body.two .grp.ac{order:-1;width:100%;justify-content:center;gap:6px}body.two .tb{--s:clamp(44px,calc((100vw - 56px)/4),92px)}body.two .tb{font-size:calc(var(--s)*.14)}}
+@media (orientation:portrait){body.two .pad{flex-wrap:wrap;justify-content:center;gap:6px}body.two .grp.ac{order:-1;width:100%;justify-content:center;gap:6px}body.two .tb{--s:clamp(44px,calc((100vw - 56px)/5),88px)}body.two .tb{font-size:calc(var(--s)*.14)}}
 body.two .pad{flex:0 0 auto;width:100%}
 @media (orientation:portrait){#stage{align-items:flex-start}#rot{display:block}}
 #rot{display:none;position:absolute;left:0;right:0;bottom:6px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
@@ -48,7 +48,7 @@ body.playing #rot{display:none!important}
 @media (orientation:landscape) and (max-height:560px){
   body.two #pads{flex-direction:row;gap:8px;padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px))}
   body.two .pad{flex:1 1 0;width:auto;gap:14px;justify-content:flex-start}
-  body.two .tb{font-size:calc(var(--s)*.15)}
+  body.two .tb{font-size:calc(var(--s)*.14)}
   body.two .pad.s1{flex-direction:row-reverse}
   body.two .pad.s1 .grp.ac{flex-direction:row-reverse}
   body.two .grp{gap:6px}
@@ -57,7 +57,7 @@ body.playing #rot{display:none!important}
   #pads{position:absolute;left:0;right:0;bottom:0;min-height:0;pointer-events:none;padding-bottom:max(6px,env(safe-area-inset-bottom,0px))}
   .grp.ac{display:flex}
   .tb{pointer-events:auto;--s:clamp(52px,19vh,86px)}
-  body.two .tb{--s:clamp(44px,min(15.5vh,8.2vw),76px)}
+  body.two .tb{--s:clamp(40px,min(15vh,calc((50vw - 62px)/7)),76px)}
 }
 .nav{display:flex;flex-direction:column;gap:10px}
 .navbtn{font:inherit;color:var(--text);text-align:left;background:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;display:flex;align-items:center;gap:12px;min-width:0}
@@ -360,8 +360,8 @@ function Volley(cfg,opts){
     var dv=want==='dive',lob=want==='lob',air=p.y<FL-14&&!dv;
     var toward=hs?(dir>0?!!hs.b:!!hs.a):p.intent===1;
     var back=hs?(dir>0?!!hs.a:!!hs.b):p.intent===3;
-    var low=dv||b.y>p.y-62;
-    var ex=p.human>=0,dig=want==='dig',atk=ex&&!dig&&!dv&&!lob;
+    var low=dv||b.y>p.y-62;if(want==='bag')low=true;else if(want==='pri'&&!dv)low=false;
+    var ex=p.human>=0,dig=want==='dig'||want==='bag'||want==='pri',atk=ex&&!dig&&!dv&&!lob;
     var kind=lob?'lob':(ex&&dig)?((toward&&!air&&!low)?'over':'up'):atk?(air?'smash':'over'):air?'smash':(toward&&!dv?'over':'up'),v=null,pritsch=!air&&!low&&!atk,fast=pritsch&&back&&kind==='up';
     p.pose=(air&&!(ex&&dig))?'smash':(low?'bagger':'pritsch');
     var lt0=0;var lt=lob?'KURZER BALL':dv?'TAUCHEN!':air?'SCHMETTERN':(atk&&!air)?'SCHLAG!':(low?'BAGGERN':(kind==='up'?(fast?'PRITSCHEN SCHNELL':'PRITSCHEN HOCH'):'PRITSCHEN'));
@@ -637,7 +637,7 @@ function Volley(cfg,opts){
         if(p.human!==slot)return;
         if(kind==='dive'&&s.phase==='serve')return;
         if(kind==='dive'){startDive(p);return;}
-        p.buf=remote?.3:.14;p.rb=remote?22:0;p.sw=.25;p.want=(kind==='lob'||(kind==='dig'&&s.phase==='serve'))?'lob':kind==='dig'?'dig':'hit';
+        p.buf=remote?.3:.14;p.rb=remote?22:0;p.sw=.25;p.want=(kind==='lob'||((kind==='dig'||kind==='bag'||kind==='pri')&&s.phase==='serve'))?'lob':(kind==='dig'||kind==='bag'||kind==='pri')?kind:'hit';
       });
     },
     update:function(dt){
@@ -999,7 +999,7 @@ function buildPads(over){
     var pad=document.createElement('div');pad.className='pad s'+sl;
     var mv=document.createElement('div');mv.className='grp';
     var ac=document.createElement('div');ac.className='grp ac';
-    var defs=[['a','◀',mv,''],['b','▶',mv,''],['dive','TAUCHEN',ac,''],['j','SPRUNG',ac,''],['dig','PRITSCHEN',ac,''],['hit','SCHLAG',ac,'hit']];
+    var defs=[['a','◀',mv,''],['b','▶',mv,''],['dive','TAUCHEN',ac,''],['bag','BAGGERN',ac,''],['pri','PRITSCHEN',ac,''],['j','SPRUNG',ac,''],['hit','SCHLAG',ac,'hit']];
     defs.forEach(function(d){
       var b=document.createElement('button');b.type='button';b.className='tb '+d[3];b.setAttribute('data-k',d[0]);b.textContent=d[1];b.setAttribute('aria-label',d[1]);
       function dn(e){e.preventDefault();if(editing){startDrag(b,d[0],e);return;}try{b.setPointerCapture(e.pointerId);}catch(x){}b.classList.add('on');input(sl,d[0],true);}
@@ -1013,8 +1013,8 @@ function buildPads(over){
   setTimeout(function(){fit();applyLayout();},0);
 }
 /* Eigene Tastenanordnung (nur 1 Spieler pro Gerät), getrennt für Quer und Hochkant */
-var LAY={on:false,sc:1,pos:{L:{},P:{}}},editing=false,LKEYS=['a','b','dive','j','dig','hit'];
-try{var lv=JSON.parse(localStorage.getItem('vb-lay')||'null');if(lv&&lv.pos&&lv.pos.L&&lv.pos.P&&(!lv.pos.L.hit||lv.pos.L.dig))LAY=lv;}catch(e){}
+var LAY={on:false,sc:1,pos:{L:{},P:{}}},editing=false,LKEYS=['a','b','dive','bag','pri','j','hit'];
+try{var lv=JSON.parse(localStorage.getItem('vb-lay')||'null');if(lv&&lv.pos&&lv.pos.L&&lv.pos.P&&(!lv.pos.L.hit||lv.pos.L.pri))LAY=lv;}catch(e){}
 function orient(){return window.innerWidth>window.innerHeight?'L':'P';}
 function saveLay(){try{localStorage.setItem('vb-lay',JSON.stringify(LAY));}catch(e){}}
 function customActive(){var p=LAY.pos[orient()];return !!(LAY.on&&p&&LKEYS.every(function(k){return p[k];}));}
@@ -1132,8 +1132,8 @@ function gameSettings(){
 function controlsSettings(){
   screen('Einstellungen','Steuerung','<div class="setrow"><div><b>Touch-Tasten</b><span class="muted">Tasten auf dem Bildschirm für Handy und Tablet.</span></div><button type="button" class="chip" id="tglTouch">'+(touchOn?'An':'Aus')+'</button></div>'+
     '<div class="setrow"><div><b>Tasten anordnen</b><span class="muted">Knöpfe verschieben und die Größe ändern (ein Spieler am Handy).</span></div><button type="button" class="chip" id="editPads">Anordnen</button></div>'+
-    '<div class="help"><b>Spieler 1</b><span><kbd>A</kbd> <kbd>D</kbd> laufen · <kbd>W</kbd> Sprung · <kbd>E</kbd> Schlag · <kbd>Q</kbd> Pritschen (beim Aufschlag Flatter) · <kbd>S</kbd> Tauchen</span>'+
-    '<b>Spieler 2</b><span><kbd>J</kbd> <kbd>L</kbd> laufen · <kbd>I</kbd> Sprung · <kbd>O</kbd> Schlag · <kbd>U</kbd> Pritschen (beim Aufschlag Flatter) · <kbd>K</kbd> Tauchen</span>'+
+    '<div class="help"><b>Spieler 1</b><span><kbd>A</kbd> <kbd>D</kbd> laufen · <kbd>W</kbd> Sprung · <kbd>E</kbd> Schlag · <kbd>Q</kbd> Baggern · <kbd>R</kbd> Pritschen (beim Aufschlag beide Flatter) · <kbd>S</kbd> Tauchen</span>'+
+    '<b>Spieler 2</b><span><kbd>J</kbd> <kbd>L</kbd> laufen · <kbd>I</kbd> Sprung · <kbd>O</kbd> Schlag · <kbd>U</kbd> Baggern · <kbd>P</kbd> Pritschen · <kbd>K</kbd> Tauchen</span>'+
     '<b>Sonst</b><span><kbd>Leertaste</kbd> weiter · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton</span></div>',settingsMenu);
   $('tglTouch').addEventListener('click',function(){touchOn=!touchOn;$('tglTouch').textContent=touchOn?'An':'Aus';refreshUi();});
   $('editPads').addEventListener('click',startEdit);
@@ -1141,7 +1141,8 @@ function controlsSettings(){
 function howto(){
   screen('Anleitung','So spielst du','<div class="help">'+
     '<b>Ziel</b><span>Der Ball muss auf der Seite des Gegners den Boden berühren. Pro Seite sind höchstens 3 Berührungen erlaubt, bei 2 gegen 2 nie zweimal derselbe Spieler hintereinander.</span>'+
-    '<b>Annahme</b><span>PRITSCHEN-Knopf: tiefer Ball wird gebaggert, hoher Ball gepritscht. Der Ball geht hoch zum Mitspieler, oder schnell, wenn du vom Netz weg hältst. Zum Netz halten: weich rüber.</span>'+
+    '<b>Baggern</b><span>BAGGERN-Knopf: für tiefe Bälle (unter der Brust). Der Ball geht hoch zum Mitspieler.</span>'+
+    '<b>Pritschen</b><span>PRITSCHEN-Knopf: für hohe Bälle (über der Brust). Hoch zum Mitspieler, schnell wenn du vom Netz weg hältst, weich übers Netz wenn du zum Netz hältst.</span>'+
     '<b>Schlag</b><span>SCHLAG-Knopf: hart rüber. In der Luft (nach SPRUNG) ist es ein Schmetterball.</span>'+
     '<b>Tauchen</b><span>TAUCHEN: flach nach vorn, rettet tiefe Bälle.</span>'+
     '<b>Aufschlag</b><span>SCHLAG: normal. FLATTER-Knopf: Flatteraufschlag. Erst SPRUNG, dann in der Luft SCHLAG: Schmetteraufschlag (sehr hart). In der Luft FLATTER: Sprung-Flatter.</span>'+
@@ -1270,7 +1271,7 @@ function createRoom(v2){
     if(!R)return onlineFail('Online-Spiel braucht eine Internetverbindung. Prüfe sie und versuche es noch einmal.');
     var code=genCode();
     return R.join('vb-'+code,'h').then(function(room){
-      net={role:'h',room:room,code:code,me:0,partner:null,seenAc:0,seenLc:0,seenDc:0,lost:0,lastSt:null,lastInp:'',ac:0,lc:0,dc:0,gc:0,seenGc:0,waitT:0,sendT:0,names:[nm,'Spieler 2']};
+      net={role:'h',room:room,code:code,me:0,partner:null,seenAc:0,seenLc:0,seenDc:0,lost:0,lastSt:null,lastInp:'',ac:0,lc:0,dc:0,gc:0,pc:0,seenGc:0,seenPc:0,waitT:0,sendT:0,names:[nm,'Spieler 2']};
       net.pts=CFG.pts;net.sw=CFG.sw;net.v2=!!v2;net.diff=CFG.diff;room.presence({role:'h',nm:nm,pts:CFG.pts,sw:CFG.sw,v2:v2?1:0,df:CFG.diff,col:CFG.col,g:null}).catch(function(){});
       show('<p class="eyebrow">Online · Host</p><h2>Raum erstellt</h2><div class="code">'+esc(code.toUpperCase())+'</div>'+
         '<p>Sag deinem Freund diesen Code. Er öffnet dieselbe Seite oder App, tippt auf „Online“ und gibt den Code ein. Sobald er drin ist, geht es los.</p>',
@@ -1287,8 +1288,8 @@ function joinRoom(){
   getRoom().then(function(R){
     if(!R)return onlineFail('Online-Spiel braucht eine Internetverbindung. Prüfe sie und versuche es noch einmal.');
     return R.join('vb-'+code,'g').then(function(room){
-      net={role:'g',room:room,code:code,me:1,partner:null,seenAc:0,seenLc:0,seenDc:0,lost:0,lastSt:null,lastInp:'',ac:0,lc:0,dc:0,gc:0,seenGc:0,waitT:0,sendT:0,names:['Spieler 1',nm]};
-      room.presence({role:'g',nm:nm,inp:{a:false,b:false,j:false},ac:0,lc:0,dc:0,gc:0}).catch(function(){});
+      net={role:'g',room:room,code:code,me:1,partner:null,seenAc:0,seenLc:0,seenDc:0,lost:0,lastSt:null,lastInp:'',ac:0,lc:0,dc:0,gc:0,pc:0,seenGc:0,seenPc:0,waitT:0,sendT:0,names:['Spieler 1',nm]};
+      room.presence({role:'g',nm:nm,inp:{a:false,b:false,j:false},ac:0,lc:0,dc:0,gc:0,pc:0}).catch(function(){});
       refreshUi();
     });
   }).catch(function(){onlineFail('Der Raum konnte nicht geöffnet werden. Versuche es gleich noch einmal.');});
@@ -1300,9 +1301,9 @@ function endOnline(msg){
 }
 function netSendInp(){
   if(!net||net.role!=='g')return;
-  var h=held[1],inp={a:!!h.a,b:!!h.b,j:!!h.j},j=JSON.stringify(inp)+'|'+net.ac+'|'+net.lc+'|'+net.dc+'|'+net.gc;
+  var h=held[1],inp={a:!!h.a,b:!!h.b,j:!!h.j},j=JSON.stringify(inp)+'|'+net.ac+'|'+net.lc+'|'+net.dc+'|'+net.gc+'|'+net.pc;
   if(j===net.lastInp)return;
-  net.lastInp=j;net.room.presence({inp:inp,ac:net.ac,lc:net.lc,dc:net.dc,gc:net.gc}).catch(function(){});
+  net.lastInp=j;net.room.presence({inp:inp,ac:net.ac,lc:net.lc,dc:net.dc,gc:net.gc,pc:net.pc}).catch(function(){});
 }
 function netq(){
   var c=$('netq');if(!c)return;
@@ -1329,7 +1330,8 @@ function netTick(dt){
     var inp=pr.inp||{};held[1]={a:!!inp.a,b:!!inp.b,j:!!inp.j};
     if(typeof pr.ac==='number'&&pr.ac!==net.seenAc){net.seenAc=pr.ac;if(game&&!game.done)game.press(1,'hit',true);}
     if(typeof pr.lc==='number'&&pr.lc!==net.seenLc){net.seenLc=pr.lc;if(game&&!game.done)game.press(1,'lob',true);}
-    if(typeof pr.gc==='number'&&pr.gc!==net.seenGc){net.seenGc=pr.gc;if(game&&!game.done)game.press(1,'dig',true);}
+    if(typeof pr.gc==='number'&&pr.gc!==net.seenGc){net.seenGc=pr.gc;if(game&&!game.done)game.press(1,'bag',true);}
+    if(typeof pr.pc==='number'&&pr.pc!==net.seenPc){net.seenPc=pr.pc;if(game&&!game.done)game.press(1,'pri',true);}
     if(typeof pr.dc==='number'&&pr.dc!==net.seenDc){net.seenDc=pr.dc;if(game&&!game.done)game.press(1,'dive',true);}
     net.sendT-=dt;
     if(game&&net.sendT<=0){net.sendT=.083;net.sn=(net.sn||0)+1;net.room.presence({st:game.pack(),sn:net.sn,pe:net.echo||0}).catch(function(){});}
@@ -1363,8 +1365,8 @@ function netTick(dt){
 
 /* ---------- Eingabe ---------- */
 /* Spieler 1: A D laufen, W springen, E Schlag. Spieler 2: J L, I, O. Online zählen beide Belegungen für den eigenen Spieler. */
-var PRESS={hit:1,lob:1,dive:1,dig:1};
-var KEYMAP={KeyA:[0,'a'],KeyD:[0,'b'],KeyW:[0,'j'],KeyE:[0,'hit'],KeyR:[0,'dig'],KeyP:[1,'dig'],KeyQ:[0,'dig'],KeyS:[0,'dive'],KeyU:[1,'dig'],KeyK:[1,'dive'],KeyJ:[1,'a'],KeyL:[1,'b'],KeyI:[1,'j'],KeyO:[1,'hit']};
+var PRESS={hit:1,lob:1,dive:1,dig:1,bag:1,pri:1};
+var KEYMAP={KeyA:[0,'a'],KeyD:[0,'b'],KeyW:[0,'j'],KeyE:[0,'hit'],KeyR:[0,'pri'],KeyP:[1,'pri'],KeyQ:[0,'bag'],KeyS:[0,'dive'],KeyU:[1,'bag'],KeyK:[1,'dive'],KeyJ:[1,'a'],KeyL:[1,'b'],KeyI:[1,'j'],KeyO:[1,'hit']};
 function clearHeld(){held[0]={};held[1]={};document.querySelectorAll('.tb.on').forEach(function(b){b.classList.remove('on');});}
 window.addEventListener('blur',function(){if(!net)clearHeld();else{held[net.me]={};netSendInp();}});
 function input(slot,k,down){
@@ -1372,7 +1374,7 @@ function input(slot,k,down){
   if(down)ensureAC();
   if(PRESS[k]){
     if(!down)return;
-    if(net&&net.role==='g'){net[k==='hit'?'ac':k==='lob'?'lc':k==='dig'?'gc':'dc']++;netSendInp();if(game&&k!=='dive')game.swing(slot);}
+    if(net&&net.role==='g'){net[k==='hit'?'ac':k==='lob'?'lc':(k==='dig'||k==='bag')?'gc':k==='pri'?'pc':'dc']++;netSendInp();if(game&&k!=='dive')game.swing(slot);}
     else if(game&&!game.done&&!paused)game.press(slot,k);
     return;
   }
@@ -1417,7 +1419,7 @@ function padLabels(){
     var flag=srv?'1':'0';
     if(pad.getAttribute('data-sv')===flag)return;
     pad.setAttribute('data-sv',flag);
-    var L=srv?{hit:'AUFSCHLAG',dive:'TAUCHEN',dig:'FLATTER'}:{hit:'SCHLAG',dive:'TAUCHEN',dig:'PRITSCHEN'};
+    var L=srv?{hit:'AUFSCHLAG',dive:'TAUCHEN',bag:'FLATTER',pri:'FLATTER'}:{hit:'SCHLAG',dive:'TAUCHEN',bag:'BAGGERN',pri:'PRITSCHEN'};
     pad.querySelectorAll('.tb').forEach(function(b){var k=b.getAttribute('data-k');if(L[k])b.textContent=L[k];});
   });
 }
