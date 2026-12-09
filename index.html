@@ -1420,7 +1420,7 @@ function padLabels(){
     if(pad.getAttribute('data-sv')===flag)return;
     pad.setAttribute('data-sv',flag);
     var L=srv?{hit:'AUFSCHLAG',dive:'TAUCHEN',bag:'FLATTER',pri:'FLATTER'}:{hit:'SCHLAG',dive:'TAUCHEN',bag:'BAGGERN',pri:'PRITSCHEN'};
-    pad.querySelectorAll('.tb').forEach(function(b){var k=b.getAttribute('data-k');if(L[k])b.textContent=L[k];});
+    pad.querySelectorAll('.tb').forEach(function(b){var k=b.getAttribute('data-k');if(L[k])b.textContent=L[k];if(k==='bag'){b.style.visibility=srv?'hidden':'';b.style.pointerEvents=srv?'none':'';}});
   });
 }
 function newDemo(){demo=Volley(buildCfg('watch',null,true));demo.s.target=5;}
