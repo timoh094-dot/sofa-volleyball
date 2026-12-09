@@ -1096,7 +1096,7 @@ function menu(){
     navBtn(1,'Spielen','Gegen Bots, zu zweit oder 2 gegen 2')+
     navBtn(2,'Online','Mit einem Freund auf zwei Geräten')+
     navBtn(3,'Einstellungen','Punkte, Bots, Steuerung, Namen, Ton')+
-    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 22</p>',null,playMenu);
+    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 23</p>',null,playMenu);
   wireNav([playMenu,onlineMenu,settingsMenu,howto]);
   refreshUi();
 }
@@ -1210,7 +1210,7 @@ function genCode(){var a='abcdefghjkmnpqrstuvwxyz23456789',c='';for(var i=0;i<4;
 function peerRoom(name,role){
   return new Promise(function(res,rej){
     var P=window.Peer,me=role==='h'?'h':'g',other=role==='h'?'g':'h';
-    var mine={},theirs=null,conn=null,done=false;
+    var mine={},theirs=null,conn=null,done=false,opened=false;
     var ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};
     var peer=role==='h'?new P('sofa-'+name,ICE):new P(undefined,ICE);
     var room={
@@ -1232,17 +1232,26 @@ function peerRoom(name,role){
     };
     function wire(c){
       conn=c;
-      c.on('open',function(){try{c.send({t:'p',pr:mine});}catch(e){}});
+      c.on('open',function(){opened=true;try{c.send({t:'p',pr:mine});}catch(e){}});
       c.on('data',function(m){if(m&&m.t==='p'&&m.pr&&typeof m.pr==='object')theirs=m.pr;});
-      c.on('close',function(){theirs=null;});
+      c.on('close',function(){theirs=null;if(role==='g'&&opened)room.err='Die Verbindung zum Host wurde getrennt.';});
       c.on('error',function(){theirs=null;});
     }
-    peer.on('error',function(e){if(!done){done=true;rej(e);}});
+    peer.on('error',function(e){
+      if(!done){done=true;rej(e);return;}
+      var t=e&&e.type;
+      if(t==='peer-unavailable')room.err='Diesen Raum gibt es nicht. Prüfe den Code. Der andere muss zuerst „Raum erstellen“ wählen, nur einer von euch.';
+      else if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')try{peer.reconnect();}catch(x){}
+    });
+    peer.on('disconnected',function(){setTimeout(function(){try{if(!peer.destroyed)peer.reconnect();}catch(x){}},1000);});
     if(role==='h'){
       peer.on('open',function(){done=true;res(room);});
       peer.on('connection',function(c){if(conn&&conn.open){c.close();return;}wire(c);});
     }else{
-      peer.on('open',function(){done=true;wire(peer.connect('sofa-'+name,{reliable:false,serialization:'json'}));res(room);});
+      peer.on('open',function(){done=true;var tries=0;
+        (function go(){tries++;wire(peer.connect('sofa-'+name,{reliable:false,serialization:'json'}));
+          setTimeout(function(){if(!opened&&!room.err&&!peer.destroyed){if(tries<3){try{conn.close();}catch(x){}go();}else room.err='Keine Verbindung zum Host. Prüft, dass ihr beide Internet habt, und versucht es noch einmal.';}},7000);})();
+        res(room);});
     }
     setTimeout(function(){if(!done){done=true;rej(new Error('timeout'));}},12000);
   });
@@ -1284,7 +1293,7 @@ function createRoom(v2){
       net={role:'h',room:room,code:code,me:0,partner:null,seenAc:0,seenLc:0,seenDc:0,lost:0,lastSt:null,lastInp:'',ac:0,lc:0,dc:0,gc:0,pc:0,seenGc:0,seenPc:0,waitT:0,sendT:0,names:[nm,'Spieler 2']};
       net.pts=CFG.pts;net.sw=CFG.sw;net.v2=!!v2;net.diff=CFG.diff;room.presence({role:'h',nm:nm,pts:CFG.pts,sw:CFG.sw,v2:v2?1:0,df:CFG.diff,col:CFG.col,g:null}).catch(function(){});
       show('<p class="eyebrow">Online · Host</p><h2>Raum erstellt</h2><div class="code">'+esc(code.toUpperCase())+'</div>'+
-        '<p>Sag deinem Freund diesen Code. Er öffnet dieselbe Seite oder App, tippt auf „Online“ und gibt den Code ein. Sobald er drin ist, geht es los.</p>',
+        '<p>Nur einer von euch erstellt den Raum. Sag deinem Freund diesen Code. Er öffnet dieselbe Seite oder App, tippt auf „Online“ und gibt den Code ein. Sobald er drin ist, geht es los.</p>',
         [{label:'Abbrechen',fn:menu}]);
       refreshUi();
     });
@@ -1334,6 +1343,7 @@ function netq(){
 }
 function netTick(dt){
   if(!net)return;
+  if(net.room.err){var em=net.room.err;onlineFail(em);return;}
   var peers=net.room.peers(),i,p,pr;
   if(net.role==='h'){
     if(!net.partner){
