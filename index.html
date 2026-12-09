@@ -565,8 +565,8 @@ function Volley(cfg,opts){
             var ux=ex/d,uy=ey/d;
             b.x=cx+ux*R;b.y=cy+uy*R;
             var vn2=b.vx*ux+b.vy*uy;
-            if(vn2<0){b.vx-=1.6*vn2*ux;b.vy-=1.6*vn2*uy;}
-            b.vx+=p.vx*.4;
+            if(vn2<0){b.vx-=1.3*vn2*ux;b.vy-=1.3*vn2*uy;}
+            b.vx+=p.vx*.4;b.vx=clamp(b.vx,-230,230);
             if(uy<-.25)b.vy=Math.min(b.vy,-420);
             capBall(b);
             if(p.tl<s.time-.35&&!(s.lastTeam===p.team&&s.cnt>=3)){touch(p,'bump');if(s.phase!=='play')return;sfx('bump');}
@@ -577,7 +577,7 @@ function Volley(cfg,opts){
       if(b.y+BR>=FL&&b.vy>0){
         b.y=FL-BR;
         if(s.phase==='play'){
-          var out=b.x<LX||b.x>RX;
+          var out=b.x<LX-BR||b.x>RX+BR;
           if(out&&s.lastTeam>=0)point(1-s.lastTeam,'Aus!','point');
           else point(b.x<NX?1:0,'Punkt '+tname(b.x<NX?1:0),'floor');
           b.vy=-Math.abs(b.vy)*.35;b.vx*=.6;
@@ -1096,7 +1096,7 @@ function menu(){
     navBtn(1,'Spielen','Gegen Bots, zu zweit oder 2 gegen 2')+
     navBtn(2,'Online','Mit einem Freund auf zwei Geräten')+
     navBtn(3,'Einstellungen','Punkte, Bots, Steuerung, Namen, Ton')+
-    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 21</p>',null,playMenu);
+    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 22</p>',null,playMenu);
   wireNav([playMenu,onlineMenu,settingsMenu,howto]);
   refreshUi();
 }
