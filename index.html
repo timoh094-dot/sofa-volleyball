@@ -1096,7 +1096,7 @@ function menu(){
     navBtn(1,'Spielen','Gegen Bots, zu zweit oder 2 gegen 2')+
     navBtn(2,'Online','Mit einem Freund auf zwei Geräten')+
     navBtn(3,'Einstellungen','Punkte, Bots, Steuerung, Namen, Ton')+
-    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 23</p>',null,playMenu);
+    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 24</p>',null,playMenu);
   wireNav([playMenu,onlineMenu,settingsMenu,howto]);
   refreshUi();
 }
@@ -1210,7 +1210,7 @@ function genCode(){var a='abcdefghjkmnpqrstuvwxyz23456789',c='';for(var i=0;i<4;
 function peerRoom(name,role){
   return new Promise(function(res,rej){
     var P=window.Peer,me=role==='h'?'h':'g',other=role==='h'?'g':'h';
-    var mine={},theirs=null,conn=null,done=false,opened=false;
+    var mine={},theirs=null,conn=null,done=false,opened=false,sid=Math.random().toString(36).slice(2),sn=0,rs=null,rn=0,hb=null;
     var ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};
     var peer=role==='h'?new P('sofa-'+name,ICE):new P(undefined,ICE);
     var room={
@@ -1220,7 +1220,7 @@ function peerRoom(name,role){
         var n={};Object.keys(mine).forEach(function(k){n[k]=mine[k];});
         Object.keys(patch).forEach(function(k){if(patch[k]===null)delete n[k];else n[k]=patch[k];});
         mine=n;
-        try{if(conn&&conn.open)conn.send({t:'p',pr:mine});}catch(e){}
+        sendP();
         return Promise.resolve();
       },
       peers:function(){
@@ -1228,12 +1228,13 @@ function peerRoom(name,role){
         if(theirs)l.push({peer:other,isMe:false,sameTab:false,kind:'viewer',guest:false,by:null,presence:theirs,updatedAt:0});
         return l;
       },
-      leave:function(){try{peer.destroy();}catch(e){}return Promise.resolve();}
+      leave:function(){try{clearInterval(hb);peer.destroy();}catch(e){}return Promise.resolve();}
     };
+    function sendP(){try{if(conn&&conn.open)conn.send({t:'p',s:sid,n:++sn,pr:mine});}catch(e){}}
     function wire(c){
       conn=c;
-      c.on('open',function(){opened=true;try{c.send({t:'p',pr:mine});}catch(e){}});
-      c.on('data',function(m){if(m&&m.t==='p'&&m.pr&&typeof m.pr==='object')theirs=m.pr;});
+      c.on('open',function(){opened=true;sendP();if(!hb)hb=setInterval(function(){if(peer.destroyed){clearInterval(hb);return;}sendP();},60);});
+      c.on('data',function(m){if(!(m&&m.t==='p'&&m.pr&&typeof m.pr==='object'))return;if(m.s!==rs){rs=m.s;rn=0;}if(m.n&&m.n<=rn)return;rn=m.n||rn;theirs=m.pr;});
       c.on('close',function(){theirs=null;if(role==='g'&&opened)room.err='Die Verbindung zum Host wurde getrennt.';});
       c.on('error',function(){theirs=null;});
     }

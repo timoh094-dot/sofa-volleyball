@@ -1,5 +1,5 @@
 /* Immer zuerst die frische Version aus dem Netz holen; der Cache dient nur offline. */
-var CACHE='sofa-volleyball-v25';
+var CACHE='sofa-volleyball-v26';
 var SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL.map(function(u){return new Request(u,{cache:'reload'});}));}).then(function(){return self.skipWaiting();}));
