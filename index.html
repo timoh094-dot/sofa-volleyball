@@ -158,12 +158,22 @@ var colOv=null;
 function tc(t){var c=colOv||(CFG.col||[0,1]);return COLS[c[t]]||COLS[t];}
 function tname(t){return tc(t).n;}
 var DIFF=[{n:'Leicht',sp:.72,err:150,dive:.01,fast:.9,rt:.52},{n:'Mittel',sp:.88,err:90,dive:.03,fast:.7,rt:.4},{n:'Schwer',sp:.98,err:30,dive:.05,fast:.6,rt:.3}];
+/* Wetter- und Platzvarianten (Chaos-Modi): pro Ballwechsel zufällig */
+var WIND=0;
+var VARS=[{n:'Sonnig',fx:'sun'},{n:'Seitenwind',w:160,fx:'wind'},{n:'Sturm und Regen',w:270,fx:'rain'},{n:'Mondschein · leichter Ball',g:600,fx:'night'},{n:'Schneetag',w:90,fx:'snow'},{n:'Hohes Netz',nh:150,fx:'sun'},{n:'Niedriges Netz',nh:98,fx:'sun'},{n:'Bleiball · schwerer Ball',g:1150,fx:'fog'}];
+function setVar(i,s){var v=VARS[i]||VARS[0];G=v.g||900;NH=v.nh||125;NT=FL-NH;WIND=(v.w||0)*(Math.random()<.5?-1:1);if(s){s.vr=i;s.wind=WIND;}}
+function pickVar(prev){var i;do{i=Math.floor(Math.random()*VARS.length);}while(i===prev);return i;}
 /* Bot-Gedächtnis: lernt, wohin der Mensch schlägt und wo er Punkte verliert (Abstand zum Netz in 12 Zonen) */
 var MEM={h:[],w:[],k:{tip:0,smash:0,push:0,other:0},n:0,off:false};
 for(var mi=0;mi<12;mi++){MEM.h.push(0);MEM.w.push(0);}
 try{var mj=JSON.parse(localStorage.getItem('vb-mem')||'null');if(mj&&mj.h&&mj.h.length===12&&mj.w&&mj.w.length===12){MEM=mj;}}catch(e){}
+if(!MEM.c)MEM.c={};if(!MEM.kd)MEM.kd={};
+var KN={tip:'Ablegen',smash:'Schmetter',push:'Schieber',other:'Pass'};
+function kk(k){return k==='tip'?'tip':k==='smash'?'smash':k==='push'?'push':'other';}
+function nextKind(k){var best=null,bv=0;['tip','smash','push','other'].forEach(function(n){var v=MEM.c[k+'>'+n]||0;if(v>bv){bv=v;best=n;}});return bv>=3?best:null;}
+function topCombo(){var b=null,bv=0;Object.keys(MEM.c).forEach(function(k){if(MEM.c[k]>bv){bv=MEM.c[k];b=k;}});return bv>=3?KN[b.split('>')[0]]+' → '+KN[b.split('>')[1]]:null;}
 function memSave(){try{localStorage.setItem('vb-mem',JSON.stringify(MEM));}catch(e){}}
-function memReset(){for(var i=0;i<12;i++){MEM.h[i]=0;MEM.w[i]=0;}MEM.k={tip:0,smash:0,push:0,other:0};MEM.n=0;memSave();}
+function memReset(){for(var i=0;i<12;i++){MEM.h[i]=0;MEM.w[i]=0;}MEM.k={tip:0,smash:0,push:0,other:0};MEM.c={};MEM.kd={};MEM.n=0;memSave();}
 function zoneOf(x){return clamp(Math.floor(Math.abs(x-480)/440*12),0,11);}
 function memAdd(arr,x){for(var i=0;i<12;i++)arr[i]*=.985;arr[zoneOf(x)]+=1;}
 function memSample(arr){var t=0,i;for(i=0;i<12;i++)t+=arr[i];if(t<3)return null;var r=Math.random()*t;for(i=0;i<12;i++){r-=arr[i];if(r<=0)return (i+Math.random())/12*440;}return 220;}
@@ -235,7 +245,8 @@ function Volley(cfg,opts){
   var mirror=!!opts.mirror,silent=!!cfg.silent;
   var s={phase:'count',t:1.8,score:[0,0],sets:[0,0],hist:[],srvTeam:0,srvIdx:[0,0],cnt:0,lastTeam:-1,lastP:-1,
     msg:'',msgT:0,b:{x:NX,y:250,vx:0,vy:0,held:true,rot:0},bt:[NX,250],pl:[],parts:[],trail:[],snd:{n:0,k:''},shake:0,
-    done:false,result:null,pred:{x:NX,t:1},predT:0,target:cfg.target,time:0,tn:[]};
+    done:false,result:null,pred:{x:NX,t:1},predT:0,target:cfg.target,time:0,tn:[],vr:0,wind:0};
+  setVar(cfg.chaos?pickVar(-1):0,s);
   var pid=0;
   cfg.teams.forEach(function(tm,ti){
     var nm=[];
@@ -265,6 +276,7 @@ function Volley(cfg,opts){
   function setupServe(){
     s.pl.forEach(function(p){p.x=homeX(p);p.y=FL;p.vx=0;p.vy=0;p.buf=0;p.sw=0;});
     var sp=srvPlayer();sp.x=sp.team===0?110:W-110;
+    if(cfg.chaos)setVar(pickVar(s.vr),s);
     s.b.held=true;s.b.vx=0;s.b.vy=0;s.cnt=0;s.lastTeam=-1;s.lastP=-1;
     s.pl.forEach(function(p){p.ai.d=.9+Math.random()*.9;var q=memSample(MEM.h);p.ai.hd=(q==null||Math.random()<.25)?null:q;});
     holdBall();
@@ -306,7 +318,10 @@ function Volley(cfg,opts){
     var b=s.b,sp=Math.sqrt(v.vx*v.vx+v.vy*v.vy);
     var cap=kind==='smash'?1200:980;
     if(sp>cap){v.vx*=cap/sp;v.vy*=cap/sp;}
-    if(p&&p.human>=0&&!MEM.off&&s.phase==='play'){s.rec=p.team;MEM.k[kind==='tip'?'tip':kind==='smash'?'smash':kind==='push'?'push':'other']++;}
+    if(p&&p.human>=0&&!MEM.off&&s.phase==='play'){var k2=kk(kind);s.rec=p.team;s.recK=k2;MEM.k[k2]++;
+      if(s.lastHK){MEM.c[s.lastHK+'>'+k2]=(MEM.c[s.lastHK+'>'+k2]||0)+1;}
+      s.lastHK=k2;var nk=nextKind(k2);
+      if(nk&&MEM.kd[nk]&&MEM.kd[nk][1]>=3)s.pl.forEach(function(q){if(q.human<0)q.ai.hd=MEM.kd[nk][0];});}
     b.vx=v.vx;b.vy=v.vy;b.held=false;b.flt=false;s.hitT=s.time;s.hx=b.x;s.hy=b.y;s.hk=kind;
     sfx(kind,b.x,b.y);
     if(kind==='smash'){s.shake=Math.max(s.shake,5);}
@@ -428,7 +443,7 @@ function Volley(cfg,opts){
     s.phase='point';s.t=1.7;s.score[w]++;say(msg,1.7);
     if(!MEM.off&&!mirror){var wb=team(w).every(function(q){return q.human<0;}),lh=team(1-w).some(function(q){return q.human>=0;});
       if(wb&&lh&&((s.b.x<NX)===(w===1))){memAdd(MEM.w,s.b.x);}
-      s.rec=null;if(wb&&lh)memSave();}
+      s.rec=null;s.lastHK=null;if(wb&&lh)memSave();}
     var prev=s.srvTeam;
     if(w!==prev){s.srvTeam=w;s.srvIdx[w]=(s.srvIdx[w]+1)%team(w).length;}
     sfx(snd||'point',s.b.x,Math.min(s.b.y,FL-4));s.shake=6;
@@ -458,7 +473,7 @@ function Volley(cfg,opts){
   function predict(){
     var b=s.b,x=b.x,y=b.y,vx=b.vx,vy=b.vy,t=0,dt=1/50;
     while(t<4){
-      vy+=G*dt;x+=vx*dt;y+=vy*dt;t+=dt;
+      vy+=G*dt;vx+=WIND*dt;x+=vx*dt;y+=vy*dt;t+=dt;
       if(x<BR){x=BR;vx=-vx*.85;}else if(x>W-BR){x=W-BR;vx=-vx*.85;}
       if(vy>0&&y>=FL-62)return {x:x,t:t};
     }
@@ -560,7 +575,7 @@ function Volley(cfg,opts){
     for(var i=0;i<n;i++){
       var px=b.x;
       if(b.flt){var ph=(s.time-b.ft)*13;b.vy+=2600*Math.cos(ph)*h;b.vx+=900*Math.sin(ph*.8+1)*h;}
-      b.vy+=G*h;b.x+=b.vx*h;b.y+=b.vy*h;
+      b.vy+=G*h;b.vx+=WIND*h;b.x+=b.vx*h;b.y+=b.vy*h;
       if(b.x<BR){b.x=BR;b.vx=Math.abs(b.vx)*.8;sfx('net');}
       else if(b.x>W-BR){b.x=W-BR;b.vx=-Math.abs(b.vx)*.8;sfx('net');}
       if(b.y<BR){b.y=BR;b.vy=Math.abs(b.vy)*.5;}
@@ -616,7 +631,7 @@ function Volley(cfg,opts){
     var x=bs.x,y=bs.y,vx=bs.vx,vy=bs.vy,n=Math.ceil(el/.0167),h=el/Math.max(1,n),i;
     if(bs.held)return {x:x,y:y};
     for(i=0;i<n;i++){
-      vy+=G*h;x+=vx*h;y+=vy*h;
+      vy+=G*h;vx+=WIND*h;x+=vx*h;y+=vy*h;
       if(x<BR){x=BR;vx=Math.abs(vx)*.8;}else if(x>W-BR){x=W-BR;vx=-Math.abs(vx)*.8;}
       if(y<BR){y=BR;vy=Math.abs(vy)*.5;}
       if(y+BR>=FL&&vy>0){y=FL-BR;vy=-vy*.35;vx*=.7;if(Math.abs(vy)<40)vy=0;}
@@ -684,7 +699,7 @@ function Volley(cfg,opts){
       self.done=s.done;
       if(s.done)return;
       s.predT-=dt;if(s.predT<=0){s.predT=.08;s.pred=predict();
-        if(s.rec!=null&&s.phase==='play'&&((s.pred.x<NX)===(s.rec===1))){memAdd(MEM.h,s.pred.x);MEM.n++;s.rec=null;}}
+        if(s.rec!=null&&s.phase==='play'&&((s.pred.x<NX)===(s.rec===1))){memAdd(MEM.h,s.pred.x);MEM.n++;var dd=Math.abs(s.pred.x-NX),e=MEM.kd[s.recK]||[dd,0];e[0]=e[0]*.85+dd*.15;e[1]++;MEM.kd[s.recK]=e;s.rec=null;}}
       if(s.phase==='count'){
         s.t-=dt;movePlayers(dt);holdBall();
         if(s.t<=0){s.phase='serve';}
@@ -877,6 +892,19 @@ function drawPlayer(p,s,isHuman){
     txt(tag,p.x,p.y-148,14,'#fff','center',700);
   }
 }
+function weatherFx(s){
+  var v=VARS[s.vr||0],fx=v.fx,t=s.time,i,x,y,wd=s.wind||0;
+  if(fx==='night'){ctx.fillStyle='rgba(6,12,45,.5)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';for(i=0;i<40;i++){ctx.globalAlpha=.4+.4*Math.sin(t*2+i);ctx.fillRect((i*149)%W,(i*53)%200,2,2);}ctx.globalAlpha=1;}
+  else if(fx==='fog'){ctx.fillStyle='rgba(200,210,225,.22)';ctx.fillRect(0,0,W,H);}
+  else if(fx==='rain'){ctx.fillStyle='rgba(20,28,50,.3)';ctx.fillRect(0,0,W,H);ctx.strokeStyle='rgba(190,215,255,.55)';ctx.lineWidth=1.4;ctx.beginPath();for(i=0;i<90;i++){x=((i*97+t*(wd*1.2))%(W+80)+W+80)%(W+80)-40;y=((i*61+t*700)%(H+40));ctx.moveTo(x,y);ctx.lineTo(x+wd*.05,y+16);}ctx.stroke();}
+  else if(fx==='snow'){ctx.fillStyle='rgba(255,255,255,.85)';for(i=0;i<70;i++){x=((i*113+t*(wd*.8+20*Math.sin(i)))%W+W)%W;y=(i*47+t*(50+i%5*12))%H;ctx.beginPath();ctx.arc(x,y,1.6+i%3*.6,0,7);ctx.fill();}}
+  else if(fx==='wind'){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.5;ctx.beginPath();for(i=0;i<22;i++){x=((i*211+t*wd*2.2)%(W+200)+W+200)%(W+200)-100;y=60+(i*37)%300;ctx.moveTo(x,y);ctx.lineTo(x+(wd>0?60:-60),y);}ctx.stroke();}
+  if(s.vr){
+    var lab=v.n;if(wd)lab+=' '+(wd>0?'→':'←')+' '+Math.round(Math.abs(wd)/10)+' m/s';
+    ctx.font='700 13px sans-serif';var w2=ctx.measureText(lab).width+22;
+    ctx.fillStyle='rgba(11,18,32,.7)';rrect(W/2-w2/2,70,w2,22,11);ctx.fill();txt(lab,W/2,81,13,'#ffd34d','center',700);
+  }
+}
 function draw(g,view){
   var s=g.s;
   ctx.save();
@@ -920,6 +948,7 @@ function draw(g,view){
   if(s.phase==='play'&&s.lastTeam>=0){
     for(var i=0;i<3;i++){ctx.fillStyle=i<s.cnt?tc(s.lastTeam).c:'rgba(255,255,255,.25)';ctx.beginPath();ctx.arc(NX-14+i*14,NT-34,4.5,0,7);ctx.fill();}
   }
+  weatherFx(s);
   ctx.drawImage(vig(),0,0);
   /* Anzeigetafel */
   var bx=W/2-190,by=8;
@@ -961,7 +990,10 @@ var MODES={
   t2bot:{k:'3',t:'2 gegen 2',sub:'Du + Bot gegen 2 Bots',teams:[[HU(0),BOT],[BOT,BOT]]},
   t2friend:{k:'4',t:'Du + Freund',sub:'Ihr beide gegen 2 Bots',teams:[[HU(0),HU(1)],[BOT,BOT]]},
   t2vs:{k:'5',t:'Duell 2 gegen 2',sub:'Du + Bot gegen Freund + Bot',teams:[[HU(0),BOT],[HU(1),BOT]]},
-  watch:{k:'6',t:'Bots zuschauen',sub:'2 gegen 2, nur gucken',teams:[[BOT,BOT],[BOT,BOT]]}
+  cbot:{k:'6',t:'Chaos gegen Bot',sub:'Wetter und Platz wechseln zufällig',chaos:1,teams:[[HU(0)],[BOT]]},
+  cduo:{k:'7',t:'Chaos zu zweit',sub:'Wetter und Platz wechseln, 1 gegen 1',chaos:1,teams:[[HU(0)],[HU(1)]]},
+  cteam:{k:'8',t:'Chaos 2 gegen 2',sub:'Du + Freund gegen 2 Bots, Wetter wechselt',chaos:1,teams:[[HU(0),HU(1)],[BOT,BOT]]},
+  watch:{k:'9',t:'Bots zuschauen',sub:'2 gegen 2, nur gucken',teams:[[BOT,BOT],[BOT,BOT]]}
 };
 var CFG={pts:15,sw:1,diff:1,col:[0,1],n:['','']},modeKey='bot1';
 try{var sc0=JSON.parse(localStorage.getItem('vb-cfg')||'null');
@@ -986,7 +1018,7 @@ function buildCfg(key,names,silent){
     var nm=d.h<0?'Bot':(names&&names[d.h])||CFG.n[d.h]||(slots.length===1?'Du':'Spieler '+(d.h+1));
     return {h:d.h,name:nm};
   });});
-  return {teams:teams,target:CFG.pts,setsToWin:CFG.sw,diff:CFG.diff,silent:!!silent};
+  return {teams:teams,target:CFG.pts,setsToWin:CFG.sw,diff:CFG.diff,silent:!!silent,chaos:!!def.chaos};
 }
 
 /* ---------- Zustand und Oberfläche ---------- */
@@ -1127,7 +1159,7 @@ function menu(){
     navBtn(1,'Spielen','Gegen Bots, zu zweit oder 2 gegen 2')+
     navBtn(2,'Online','Mit einem Freund auf zwei Geräten')+
     navBtn(3,'Einstellungen','Punkte, Bots, Steuerung, Namen, Ton')+
-    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 25</p>',null,playMenu);
+    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 26</p>',null,playMenu);
   wireNav([playMenu,onlineMenu,settingsMenu,howto]);
   refreshUi();
 }
@@ -1151,7 +1183,7 @@ function gameSettings(){
   screen('Einstellungen','Spiel','<div class="setrow"><div><b>Punkte bis</b><span class="muted">So viele Punkte gewinnen einen Satz (mit 2 Punkten Vorsprung).</span></div><div class="stepper"><button type="button" id="pm" aria-label="weniger">−</button><b id="ptsv">'+CFG.pts+'</b><button type="button" id="pp" aria-label="mehr">+</button></div></div>'+
     '<div class="setrow"><div><b>Sätze</b><span class="muted">Wie viele Sätze das Spiel dauert.</span></div><div class="seg" id="seg">'+segs+'</div></div>'+
     '<div class="setrow"><div><b>Bots</b><span class="muted">Wie gut die Bots spielen.</span></div><div class="seg" id="dseg">'+dsegs+'</div></div>'+
-    '<div class="setrow"><div><b>Bot lernt dazu</b><span class="muted">Der Bot merkt sich, wohin du schlägst und wo du Punkte verlierst, und stellt sich darauf ein.</span></div><button type="button" class="chip" id="tglMem">'+(MEM.off?'Aus':'An')+'</button></div>'+
+    '<div class="setrow"><div><b>Bot lernt dazu</b><span class="muted">Der Bot merkt sich, wohin du schlägst, wo du Punkte verlierst und welche Schlag-Kombis du magst.'+(topCombo()?' Deine Lieblings-Kombi: <b>'+topCombo()+'</b>.':'')+'</span></div><button type="button" class="chip" id="tglMem">'+(MEM.off?'Aus':'An')+'</button></div>'+
     '<div class="setrow"><div><b>Gelerntes löschen</b><span class="muted">Der Bot fängt wieder bei null an.</span></div><button type="button" class="chip" id="memRst">Löschen</button></div>',settingsMenu);
   $('tglMem').addEventListener('click',function(){MEM.off=!MEM.off;memSave();$('tglMem').textContent=MEM.off?'Aus':'An';});
   $('memRst').addEventListener('click',function(){memReset();$('memRst').textContent='Gelöscht';});
