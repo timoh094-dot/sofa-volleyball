@@ -31,6 +31,8 @@ jobs:
               cp icon-192.png android/app/src/main/res/mipmap-$d/$n.png
             done
           done
+          # Die App laedt immer die aktuelle Seite von GitHub Pages: danach nie wieder neu installieren noetig
+          node -e "const f='capacitor.config.json';const c=JSON.parse(require('fs').readFileSync(f));c.server={url:'https://timoh094-dot.github.io/sofa-volleyball/',androidScheme:'https'};require('fs').writeFileSync(f,JSON.stringify(c,null,2));"
           npx cap sync android
       - name: APK bauen
         run: cd android && ./gradlew assembleDebug
