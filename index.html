@@ -160,7 +160,7 @@ function tname(t){return tc(t).n;}
 var DIFF=[{n:'Leicht',sp:.72,err:150,dive:.01,fast:.9,rt:.52},{n:'Mittel',sp:.88,err:90,dive:.03,fast:.7,rt:.4},{n:'Schwer',sp:.98,err:30,dive:.05,fast:.6,rt:.3}];
 /* Wetter- und Platzvarianten (Chaos-Modi): pro Ballwechsel zufällig */
 var WIND=0;
-var VARS=[{n:'Sonnig',fx:'sun'},{n:'Seitenwind',w:160,fx:'wind'},{n:'Sturm und Regen',w:270,fx:'rain'},{n:'Mondschein · leichter Ball',g:600,fx:'night'},{n:'Schneetag',w:90,fx:'snow'},{n:'Hohes Netz',nh:150,fx:'sun'},{n:'Niedriges Netz',nh:98,fx:'sun'},{n:'Bleiball · schwerer Ball',g:1150,fx:'fog'}];
+var VARS=[{n:'Sonnig',fx:'sun'},{n:'Seitenwind',w:90,fx:'wind'},{n:'Sturm und Regen',w:150,fx:'rain'},{n:'Mondschein · leichter Ball',g:600,fx:'night'},{n:'Schneetag',w:50,fx:'snow'},{n:'Hohes Netz',nh:150,fx:'sun'},{n:'Niedriges Netz',nh:98,fx:'sun'},{n:'Bleiball · schwerer Ball',g:1150,fx:'fog'}];
 function setVar(i,s){var v=VARS[i]||VARS[0];G=v.g||900;NH=v.nh||125;NT=FL-NH;WIND=(v.w||0)*(Math.random()<.5?-1:1);if(s){s.vr=i;s.wind=WIND;}}
 function pickVar(prev){var i;do{i=Math.floor(Math.random()*VARS.length);}while(i===prev);return i;}
 /* Bot-Gedächtnis: lernt, wohin der Mensch schlägt und wo er Punkte verliert (Abstand zum Netz in 12 Zonen) */
@@ -1159,7 +1159,7 @@ function menu(){
     navBtn(1,'Spielen','Gegen Bots, zu zweit oder 2 gegen 2')+
     navBtn(2,'Online','Mit einem Freund auf zwei Geräten')+
     navBtn(3,'Einstellungen','Punkte, Bots, Steuerung, Namen, Ton')+
-    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 26</p>',null,playMenu);
+    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 27</p>',null,playMenu);
   wireNav([playMenu,onlineMenu,settingsMenu,howto]);
   refreshUi();
 }
