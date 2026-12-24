@@ -96,6 +96,8 @@ body.editing .tb.sel{outline:3px solid #fff;box-shadow:0 0 0 6px var(--gold)}
 .card p{margin:0}
 .eyebrow{font:600 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
 .muted{color:var(--muted);font-size:14px}
+.mgrp{font:700 12px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:12px 0 6px}
+.setrow.tight{margin:0}
 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .mode{font:inherit;color:var(--text);text-align:left;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 11px;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
 .mode b{font:800 18px/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase}
@@ -124,8 +126,8 @@ kbd{font:600 12px var(--body);background:var(--ink);border:1px solid var(--line)
 .res b{font:800 24px/1 var(--display);font-variant-numeric:tabular-nums}
 .hist{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
 .hist span:nth-child(even){text-align:right;font-weight:600}
-@media (max-width:560px){.modes{grid-template-columns:repeat(2,1fr)}}
-@media (max-height:480px){.card{padding:12px;gap:8px}.navbtn{padding:8px 14px}.navbtn b{font-size:20px}.nav{gap:6px}.navbtn .nt span{font-size:12px}.mode{padding:7px 9px}.mode span{display:none}.help{display:none}.card h2{font-size:26px}}
+@media (max-width:560px){.modes{grid-template-columns:repeat(2,1fr)!important}}
+@media (max-height:480px){.setrow.tight .muted{display:none}.mgrp{margin:6px 0 3px}.card h2{margin-bottom:2px}.card{padding:12px;gap:8px}.navbtn{padding:8px 14px}.navbtn b{font-size:20px}.nav{gap:6px}.navbtn .nt span{font-size:12px}.mode{padding:7px 9px}.mode span{display:none}.help{display:none}.card h2{font-size:26px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 
@@ -985,21 +987,19 @@ function cfgSetsToWin(g){return g.cfg.setsToWin;}
 var BOT={h:-1};
 function HU(n){return {h:n};}
 var MODES={
-  bot1:{k:'1',t:'Du gegen Bot',sub:'1 gegen 1',teams:[[HU(0)],[BOT]]},
-  duo:{k:'2',t:'Zu zweit',sub:'1 gegen 1 an einem Gerät',teams:[[HU(0)],[HU(1)]]},
-  t2bot:{k:'3',t:'2 gegen 2',sub:'Du + Bot gegen 2 Bots',teams:[[HU(0),BOT],[BOT,BOT]]},
+  bot1:{k:'1',t:'Du gegen Bot',sub:'allein gegen den Computer',teams:[[HU(0)],[BOT]]},
+  duo:{k:'2',t:'Zu zweit',sub:'zwei Spieler an einem Gerät',teams:[[HU(0)],[HU(1)]]},
+  t2bot:{k:'3',t:'Du + Bot',sub:'gegen 2 Bots',teams:[[HU(0),BOT],[BOT,BOT]]},
   t2friend:{k:'4',t:'Du + Freund',sub:'Ihr beide gegen 2 Bots',teams:[[HU(0),HU(1)],[BOT,BOT]]},
-  t2vs:{k:'5',t:'Duell 2 gegen 2',sub:'Du + Bot gegen Freund + Bot',teams:[[HU(0),BOT],[HU(1),BOT]]},
-  cbot:{k:'6',t:'Chaos gegen Bot',sub:'Wetter und Platz wechseln zufällig',chaos:1,teams:[[HU(0)],[BOT]]},
-  cduo:{k:'7',t:'Chaos zu zweit',sub:'Wetter und Platz wechseln, 1 gegen 1',chaos:1,teams:[[HU(0)],[HU(1)]]},
-  cteam:{k:'8',t:'Chaos 2 gegen 2',sub:'Du + Freund gegen 2 Bots, Wetter wechselt',chaos:1,teams:[[HU(0),HU(1)],[BOT,BOT]]},
-  watch:{k:'9',t:'Bots zuschauen',sub:'2 gegen 2, nur gucken',teams:[[BOT,BOT],[BOT,BOT]]}
+  t2vs:{k:'5',t:'Duell',sub:'Du + Bot gegen Freund + Bot',teams:[[HU(0),BOT],[HU(1),BOT]]},
+  watch:{k:'6',t:'Zuschauen',sub:'4 Bots spielen, du guckst',teams:[[BOT,BOT],[BOT,BOT]]}
 };
 var CFG={pts:15,sw:1,diff:1,col:[0,1],n:['','']},modeKey='bot1';
 try{var sc0=JSON.parse(localStorage.getItem('vb-cfg')||'null');
   if(sc0&&sc0.pts>=3&&sc0.pts<=50&&sc0.sw>=1&&sc0.sw<=3){
     CFG.pts=sc0.pts;CFG.sw=sc0.sw;
     if(sc0.diff>=0&&sc0.diff<=2)CFG.diff=sc0.diff;
+    CFG.chaos=!!sc0.chaos;
     if(Array.isArray(sc0.col)&&COLS[sc0.col[0]]&&COLS[sc0.col[1]]&&sc0.col[0]!==sc0.col[1])CFG.col=[sc0.col[0],sc0.col[1]];
     if(Array.isArray(sc0.n))CFG.n=[cleanName(sc0.n[0],''),cleanName(sc0.n[1],'')];
   }}catch(e){}
@@ -1018,7 +1018,7 @@ function buildCfg(key,names,silent){
     var nm=d.h<0?'Bot':(names&&names[d.h])||CFG.n[d.h]||(slots.length===1?'Du':'Spieler '+(d.h+1));
     return {h:d.h,name:nm};
   });});
-  return {teams:teams,target:CFG.pts,setsToWin:CFG.sw,diff:CFG.diff,silent:!!silent,chaos:!!def.chaos};
+  return {teams:teams,target:CFG.pts,setsToWin:CFG.sw,diff:CFG.diff,silent:!!silent,chaos:!!CFG.chaos&&!def.noChaos};
 }
 
 /* ---------- Zustand und Oberfläche ---------- */
@@ -1159,14 +1159,18 @@ function menu(){
     navBtn(1,'Spielen','Gegen Bots, zu zweit oder 2 gegen 2')+
     navBtn(2,'Online','Mit einem Freund auf zwei Geräten')+
     navBtn(3,'Einstellungen','Punkte, Bots, Steuerung, Namen, Ton')+
-    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 27</p>',null,playMenu);
+    navBtn(4,'Anleitung','Steuerung und Regeln')+'</div><p class="muted" style="margin-top:10px">Version 28</p>',null,playMenu);
   wireNav([playMenu,onlineMenu,settingsMenu,howto]);
   refreshUi();
 }
 function playMenu(){
-  var cards=Object.keys(MODES).map(function(k){var m=MODES[k];return '<button type="button" class="mode" data-nav="'+m.k+'" data-m="'+k+'"><i>'+m.k+'</i><b>'+esc(m.t)+'</b><span>'+esc(m.sub)+'</span></button>';}).join('');
-  screen('Spielen','Spielart wählen','<div class="modes">'+cards+'</div><div class="row2"><span class="muted">'+esc(summary())+'</span><button type="button" class="chip" id="chg">Ändern</button></div>',menu,function(){start(modeKey);});
+  function card(k){var m=MODES[k];return '<button type="button" class="mode" data-nav="'+m.k+'" data-m="'+k+'"><i>'+m.k+'</i><b>'+esc(m.t)+'</b><span>'+esc(m.sub)+'</span></button>';}
+  function grp(t,ks){return '<div class="mgrp">'+t+'</div><div class="modes" style="grid-template-columns:repeat('+ks.length+',1fr)">'+ks.map(card).join('')+'</div>';}
+  screen('Spielen','Spielart wählen','<div class="setrow tight"><div><b>Wetter &amp; Platz</b><span class="muted">Chaos: Wind, Regen, Nacht, hohes oder niedriges Netz, wechselt jeden Ballwechsel.</span></div><div class="seg" id="chs"><button type="button" data-c="0"'+(CFG.chaos?'':' class="on"')+'>Normal</button><button type="button" data-c="1"'+(CFG.chaos?' class="on"':'')+'>Chaos</button></div></div>'+
+    grp('1 gegen 1',['bot1','duo'])+grp('2 gegen 2',['t2bot','t2friend','t2vs','watch'])+
+    '<div class="row2"><span class="muted">'+esc(summary())+'</span><button type="button" class="chip" id="chg">Ändern</button></div>',menu,function(){start(modeKey);});
   $('ov').querySelectorAll('.mode').forEach(function(b){b.addEventListener('click',function(){start(b.getAttribute('data-m'));});});
+  $('chs').querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){CFG.chaos=b.getAttribute('data-c')==='1';saveCfg();$('chs').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});});});
   $('chg').addEventListener('click',gameSettings);
 }
 function settingsMenu(){
